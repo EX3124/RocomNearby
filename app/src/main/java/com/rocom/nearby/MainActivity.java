@@ -1,6 +1,8 @@
 package com.rocom.nearby;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -33,7 +35,6 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-import com.lzf.easyfloat.interfaces.OnPermissionResult;
 import com.lzf.easyfloat.permission.PermissionUtils;
 import com.rocom.nearby.capture.CaptureNotification;
 import com.rocom.nearby.capture.NearbyAlertNotification;
@@ -42,6 +43,7 @@ import com.rocom.nearby.capture.CaptureTarget;
 import com.rocom.nearby.capture.PcapCaptureService;
 import com.rocom.nearby.capture.PcapControl;
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 import com.rocom.nearby.entity.NearbyListView;
 import com.rocom.nearby.map.MapCardView;
 import com.rocom.nearby.map.MapCatalog;
@@ -391,7 +393,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean canDrawOverlays() {
         try {
             return PermissionUtils.checkPermission(this);
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             return Settings.canDrawOverlays(this);
         }
     }
@@ -425,7 +427,7 @@ public class MainActivity extends AppCompatActivity {
             mainHandler.removeCallbacks(serviceStartTimeout);
             if (!remote)
                 mainHandler.postDelayed(serviceStartTimeout, 4000);
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             phase = Phase.ERROR;
             render();
         }
@@ -448,7 +450,7 @@ public class MainActivity extends AppCompatActivity {
         controlRequested = true;
         try {
             captureStartLauncher.launch(PcapControl.buildStartIntent(lastValidTarget, localPort));
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             controlRequested = false;
             phase = Phase.ERROR;
             render();
@@ -620,21 +622,50 @@ public class MainActivity extends AppCompatActivity {
             mapCard.updateSelfPosition(nearby.selfX, nearby.selfY);
         }
         mapCard.setEntities(nearby.entities);
+        mapCard.setPlayers(nearby.players);
         applyPendingTrack();
         mapCard.setVisibility(mapVisible ? View.VISIBLE : View.GONE);
         clampScrollToContent();
         updateActionRow();
     }
 
+    private final NearbyListView.OnPlayerClickListener playerCardListener = this::onPlayerCardTapped;
+
     private void syncCardTaps(boolean enabled) {
         if (nearbyList == null) return;
         nearbyList.setOnEntityClickListener(enabled ? trackEntityListener : null);
+        nearbyList.setOnPlayerClickListener(playerCardListener);
+    }
+
+    private void onPlayerCardTapped(NearbyPlayer player) {
+        if (player == null) return;
+        boolean expanded = mapVisible && mapCard != null && mapCard.getVisibility() == View.VISIBLE;
+        if (expanded && hasLivePosition()) {
+            mapCard.trackPlayer(player);
+            mapFollowing = mapCard.isFollowing();
+            scrollMapToTop();
+            return;
+        }
+        copyPlayerUid(player);
+    }
+
+    private void copyPlayerUid(NearbyPlayer player) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard == null) return;
+        String text = player.uidText();
+        clipboard.setPrimaryClip(ClipData.newPlainText("uid", text));
     }
 
     private void onEntityCardTapped(NearbyEntity entity) {
         if (mapCard == null || entity == null) return;
         mapCard.trackEntity(entity);
         mapFollowing = mapCard.isFollowing();
+        scrollMapToTop();
+    }
+
+    private void scrollMapToTop() {
+        if (scrollView == null) return;
+        scrollView.post(() -> scrollView.smoothScrollTo(0, 0));
     }
 
     private boolean readTrackRequest(@Nullable Intent intent) {
@@ -669,20 +700,31 @@ public class MainActivity extends AppCompatActivity {
         if (nearbyList == null) return;
         double selfX = nearby.hasPosition ? nearby.selfX : Double.NaN;
         double selfY = nearby.hasPosition ? nearby.selfY : Double.NaN;
-        nearbyList.bind(nearby.entities, selfX, selfY);
+        nearbyList.bind(nearby.entities, nearby.players, selfX, selfY);
     }
 
     private void updateEmptyCardVisibility() {
         if (emptyCard == null) return;
-        emptyCard.setVisibility(hasLivePosition() ? View.GONE : View.VISIBLE);
+        emptyCard.setVisibility(hideEmptyCard() ? View.GONE : View.VISIBLE);
+    }
+
+    private boolean hideEmptyCard() {
+        return hasLivePosition() || (isCaptureActive() && hasNearbyCards());
+    }
+
+    private boolean hasNearbyCards() {
+        if (nearbyList == null || nearbyList.getVisibility() != View.VISIBLE)
+            return false;
+        return nearbyList.getVisibleCardCount() > 0;
     }
 
     private void updateActionRow() {
         if (actionRow == null) return;
         boolean hasPosition = hasLivePosition();
-        actionRow.setVisibility(hasPosition ? View.VISIBLE : View.INVISIBLE);
+        boolean showStop = hasPosition || (isCaptureActive() && hideEmptyCard());
+        actionRow.setVisibility(showStop ? View.VISIBLE : View.INVISIBLE);
         if (stopButton != null)
-            stopButton.setVisibility(hasPosition ? View.VISIBLE : View.INVISIBLE);
+            stopButton.setVisibility(showStop ? View.VISIBLE : View.INVISIBLE);
         if (mapButton != null) {
             mapButton.setVisibility(hasPosition ? View.VISIBLE : View.INVISIBLE);
             mapButton.setEnabled(hasPosition);
@@ -758,10 +800,8 @@ public class MainActivity extends AppCompatActivity {
     private void openPcapdroidStore() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.emanuelef.remote_capture")).setPackage("com.android.vending"));
-        } catch (Throwable e) {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/emanuele-f/PCAPdroid/releases")));
-            } catch (Throwable ignored) {}
+        } catch (Throwable ignored) {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/emanuele-f/PCAPdroid/releases")));
         }
     }
 

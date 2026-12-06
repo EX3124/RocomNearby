@@ -19,6 +19,7 @@ import com.rocom.nearby.capture.NearbyAlertNotification;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 public final class NearbyListView extends LinearLayout {
@@ -27,11 +28,16 @@ public final class NearbyListView extends LinearLayout {
     private static final int CHIP_TEXT_SP = 10;
     private static final int CHIP_GAP_DP = 4;
     private final ArrayList<Row> rows = new ArrayList<>();
+    private final ArrayList<PlayerCard> playerCards = new ArrayList<>();
+    @Nullable
+    private OnPlayerClickListener playerListener;
     private final String[] bearings;
     private TextView countView;
     private LinearLayout rowContainer;
     @Nullable
     private OnEntityClickListener entityListener;
+    @Nullable
+    private Row firstRow;
     private boolean publishesAlerts = true;
     private boolean headFlush;
 
@@ -56,6 +62,10 @@ public final class NearbyListView extends LinearLayout {
         void onEntityClick(NearbyEntity entity);
     }
 
+    public interface OnPlayerClickListener {
+        void onPlayerClick(NearbyPlayer player);
+    }
+
     @Override
     protected void onFinishInflate() {
         super.onFinishInflate();
@@ -76,6 +86,13 @@ public final class NearbyListView extends LinearLayout {
             rows.get(i).applyClick();
     }
 
+    public void setOnPlayerClickListener(@Nullable OnPlayerClickListener listener) {
+        if (playerListener == listener) return;
+        playerListener = listener;
+        for (int i = 0; i < playerCards.size(); i++)
+            playerCards.get(i).applyClick();
+    }
+
     public void setAlertPublishing(boolean enabled) {
         publishesAlerts = enabled;
     }
@@ -85,7 +102,7 @@ public final class NearbyListView extends LinearLayout {
         headFlush = flush;
         applyContentPadding();
         for (int i = 0; i < rows.size(); i++)
-            applyRowMargin(i);
+            rows.get(i).applyTopMargin(headFlush && rows.get(i) == firstRow);
     }
 
     private void applyContentPadding() {
@@ -93,7 +110,20 @@ public final class NearbyListView extends LinearLayout {
         setPadding(side, headFlush ? 0 : side, side, headFlush ? 0 : side);
     }
 
-    public void bind(@Nullable List<NearbyEntity> entities, double selfX, double selfY) {
+    public int getVisibleCardCount() {
+        resolveChildren();
+        if (rowContainer == null)
+            return 0;
+        int visible = 0;
+        int count = rowContainer.getChildCount();
+        for (int i = 0; i < count; i++) {
+            if (rowContainer.getChildAt(i).getVisibility() == VISIBLE)
+                visible++;
+        }
+        return visible;
+    }
+
+    public void bind(@Nullable List<NearbyEntity> entities, @Nullable List<NearbyPlayer> players, double selfX, double selfY) {
         resolveChildren();
         if (rowContainer == null) {
             setVisibility(GONE);
@@ -101,31 +131,110 @@ public final class NearbyListView extends LinearLayout {
                 NearbyAlertNotification.releaseAll(getContext());
             return;
         }
-        int count = entities == null ? 0 : entities.size();
         boolean hasSelf = Double.isFinite(selfX) && Double.isFinite(selfY);
-        int shown = 0;
-        int counted = 0;
-        ArrayList<String> alerts = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            NearbyEntity entity = entities.get(i);
-            if (entity == null || (!hasSelf && !entity.fighting))
-                continue;
-            rowAt(shown).bind(entity, selfX, selfY, publishesAlerts ? alerts : null);
-            counted++;
-            shown++;
+        ArrayList<Item> special = new ArrayList<>();
+        ArrayList<Item> merged = new ArrayList<>();
+        if (entities != null) {
+            for (int i = 0; i < entities.size(); i++) {
+                NearbyEntity entity = entities.get(i);
+                if (entity == null || (!hasSelf && !entity.fighting))
+                    continue;
+                Item item = Item.ofEntity(entity, selfX, selfY, hasSelf);
+                if (isSpecial(entity))
+                    special.add(item);
+                else merged.add(item);
+            }
         }
-        hideRowsFrom(shown);
-        if (shown == 0) {
+        if (players != null) {
+            for (int i = 0; i < players.size(); i++) {
+                NearbyPlayer player = players.get(i);
+                if (player != null)
+                    merged.add(Item.ofPlayer(player, selfX, selfY, hasSelf));
+            }
+        }
+        if (special.isEmpty() && merged.isEmpty()) {
+            hideRowsFrom(0);
+            hidePlayerCardsFrom(0);
+            firstRow = null;
             setVisibility(GONE);
             if (publishesAlerts)
                 NearbyAlertNotification.releaseAll(getContext());
             return;
         }
+        Collections.sort(merged, (left, right) -> Double.compare(left.distance, right.distance));
+        ArrayList<String> alerts = new ArrayList<>();
+        ArrayList<View> display = new ArrayList<>(special.size() + merged.size());
+        ArrayList<Row> displayRows = new ArrayList<>(special.size() + merged.size());
+        int shownEntities = 0;
+        int shownPlayers = 0;
+        for (int i = 0; i < special.size(); i++) {
+            Row row = rowAt(shownEntities++);
+            row.bind(special.get(i).entity, selfX, selfY, publishesAlerts ? alerts : null);
+            display.add(row.root);
+            displayRows.add(row);
+        }
+        for (int i = 0; i < merged.size(); i++) {
+            Item item = merged.get(i);
+            if (item.entity != null) {
+                Row row = rowAt(shownEntities++);
+                row.bind(item.entity, selfX, selfY, publishesAlerts ? alerts : null);
+                display.add(row.root);
+                displayRows.add(row);
+            } else {
+                PlayerCard card = playerCardAt(shownPlayers++);
+                card.bind(item.player, selfX, selfY, hasSelf);
+                display.add(card.root);
+                displayRows.add(null);
+            }
+        }
+        hideRowsFrom(shownEntities);
+        hidePlayerCardsFrom(shownPlayers);
+        applyOrder(display);
+        applyDisplayMargins(displayRows);
         if (publishesAlerts)
             NearbyAlertNotification.retain(getContext(), alerts);
         if (countView != null)
-            countView.setText(getContext().getString(R.string.nearby_count, counted));
+            countView.setText(getContext().getString(R.string.nearby_count, shownEntities, shownPlayers));
         setVisibility(VISIBLE);
+    }
+
+    public void bind(@Nullable List<NearbyEntity> entities, double selfX, double selfY) {
+        bind(entities, null, selfX, selfY);
+    }
+
+    private static boolean isSpecial(NearbyEntity entity) {
+        return entity.fighting || !entity.badges.isEmpty();
+    }
+
+    private void applyOrder(List<View> display) {
+        for (int i = 0; i < display.size(); i++) {
+            View child = display.get(i);
+            if (child.getParent() == rowContainer)
+                rowContainer.removeView(child);
+            rowContainer.addView(child, i);
+        }
+    }
+
+    private void applyDisplayMargins(List<Row> displayRows) {
+        firstRow = null;
+        for (int i = 0; i < displayRows.size(); i++) {
+            Row row = displayRows.get(i);
+            if (row == null)
+                continue;
+            if (i == 0)
+                firstRow = row;
+            row.applyTopMargin(headFlush && i == 0);
+        }
+    }
+
+    private void hideRowsFrom(int firstHidden) {
+        for (int i = firstHidden; i < rows.size(); i++)
+            rows.get(i).root.setVisibility(GONE);
+    }
+
+    private void hidePlayerCardsFrom(int firstHidden) {
+        for (int i = firstHidden; i < playerCards.size(); i++)
+            playerCards.get(i).root.setVisibility(GONE);
     }
 
     private Row rowAt(int index) {
@@ -133,22 +242,17 @@ public final class NearbyListView extends LinearLayout {
             View view = LayoutInflater.from(getContext()).inflate(R.layout.entity, rowContainer, false);
             rowContainer.addView(view);
             rows.add(new Row(view));
-            applyRowMargin(rows.size() - 1);
         }
         return rows.get(index);
     }
 
-    private void applyRowMargin(int index) {
-        if (index < 0 || index >= rows.size()) return;
-        View root = rows.get(index).root;
-        ViewGroup.LayoutParams params = root.getLayoutParams();
-        if (!(params instanceof LinearLayout.LayoutParams)) return;
-        LinearLayout.LayoutParams layoutParams = (LinearLayout.LayoutParams) params;
-        int target = headFlush && index == 0 ? 0 : rows.get(index).topMarginPx;
-        if (layoutParams.topMargin != target) {
-            layoutParams.topMargin = target;
-            root.setLayoutParams(layoutParams);
+    private PlayerCard playerCardAt(int index) {
+        while (playerCards.size() <= index) {
+            View view = LayoutInflater.from(getContext()).inflate(R.layout.player, rowContainer, false);
+            rowContainer.addView(view);
+            playerCards.add(new PlayerCard(view));
         }
+        return playerCards.get(index);
     }
 
     private static int topMarginOf(View view) {
@@ -156,9 +260,95 @@ public final class NearbyListView extends LinearLayout {
         return params instanceof LinearLayout.LayoutParams ? ((LinearLayout.LayoutParams) params).topMargin : 0;
     }
 
-    private void hideRowsFrom(int firstHidden) {
-        for (int i = firstHidden; i < rows.size(); i++)
-            rows.get(i).root.setVisibility(GONE);
+    private static final class Item {
+
+        @Nullable
+        final NearbyEntity entity;
+        @Nullable
+        final NearbyPlayer player;
+        final double distance;
+
+        private Item(@Nullable NearbyEntity entity, @Nullable NearbyPlayer player, double distance) {
+            this.entity = entity;
+            this.player = player;
+            this.distance = distance;
+        }
+
+        static Item ofEntity(NearbyEntity entity, double selfX, double selfY, boolean hasSelf) {
+            double distance = Double.MAX_VALUE;
+            if (hasSelf && Double.isFinite(entity.worldX) && Double.isFinite(entity.worldY))
+                distance = Math.hypot(entity.worldX - selfX, entity.worldY - selfY);
+            return new Item(entity, null, distance);
+        }
+
+        static Item ofPlayer(NearbyPlayer player, double selfX, double selfY, boolean hasSelf) {
+            double distance = Double.MAX_VALUE;
+            if (hasSelf && player.hasPosition())
+                distance = Math.hypot(player.worldX - selfX, player.worldY - selfY);
+            return new Item(null, player, distance);
+        }
+    }
+
+    private final class PlayerCard {
+
+        final View root;
+        final TextView name;
+        final ImageView gender;
+        final TextView level;
+        final TextView bearing;
+        final TextView distance;
+        @Nullable
+        NearbyPlayer current;
+
+        PlayerCard(View view) {
+            root = view;
+            name = view.findViewById(R.id.player_name);
+            gender = view.findViewById(R.id.player_gender);
+            level = view.findViewById(R.id.player_level);
+            bearing = view.findViewById(R.id.player_bearing);
+            distance = view.findViewById(R.id.player_distance);
+        }
+
+        void bind(NearbyPlayer player, double selfX, double selfY, boolean hasSelf) {
+            current = player;
+            root.setVisibility(VISIBLE);
+            if (name != null)
+                name.setText(player.displayName());
+            if (gender != null) {
+                if (player.hasGender()) {
+                    gender.setVisibility(VISIBLE);
+                    gender.setImageResource(player.isMale() ? R.drawable.male : R.drawable.female);
+                } else gender.setVisibility(GONE);
+            }
+            if (level != null) {
+                if (player.hasLevel()) {
+                    level.setVisibility(VISIBLE);
+                    level.setText(getContext().getString(R.string.nearby_level, player.level));
+                } else level.setVisibility(GONE);
+            }
+            boolean showDistance = hasSelf && player.hasPosition();
+            double dx = player.worldX - selfX;
+            double dy = player.worldY - selfY;
+            if (bearing != null) {
+                if (showDistance) {
+                    bearing.setVisibility(VISIBLE);
+                    bearing.setText(bearingText(NearbyEntityFormat.bearingIndex(dx, dy)));
+                } else bearing.setVisibility(GONE);
+
+            }
+            if (distance != null) {
+                if (showDistance) {
+                    distance.setVisibility(VISIBLE);
+                    distance.setText(NearbyEntityFormat.distance(NearbyEntityFormat.distanceMeters(dx, dy)));
+                } else distance.setVisibility(GONE);
+            }
+            applyClick();
+        }
+
+        void applyClick() {
+            final NearbyPlayer target = current;
+            root.setOnClickListener(playerListener == null || target == null ? null : view -> playerListener.onPlayerClick(target));
+        }
     }
 
     public static final int BATTLE_PREPARATION = 10273;
@@ -171,9 +361,13 @@ public final class NearbyListView extends LinearLayout {
     public static final int BATTLE_FIGHTING_TIMED = 4196641;
     public static final int BATTLE_FIGHTING_MULTI = 4204805;
     public static final int BATTLE_FIGHTING_STORY = 4196613;
+    public static final int BATTLE_FIGHTING_DRAGON = 4204549;
+    public static final int BATTLE_FIGHTING_DRAGON_2 = 4204581;
     public static final int BATTLE_SUBSTITUTE = 4204801;
     public static final int BATTLE_SUBSTITUTE_STORY = 4196609;
     public static final int BATTLE_DIZZINESS = 6228257;
+    public static final int BATTLE_WAITING_SWAP = 4204545;
+    public static final int BATTLE_WAITING_SWAP_2 = 4204577;
 
     private String fightLabel(NearbyEntity entity) {
         switch ((int) entity.battleState) {
@@ -188,6 +382,8 @@ public final class NearbyListView extends LinearLayout {
             case BATTLE_FIGHTING_TIMED:
             case BATTLE_FIGHTING_MULTI:
             case BATTLE_FIGHTING_STORY:
+            case BATTLE_FIGHTING_DRAGON:
+            case BATTLE_FIGHTING_DRAGON_2:
                 return getResources().getString(R.string.fight_fighting);
             case BATTLE_SUBSTITUTE:
             case BATTLE_SUBSTITUTE_STORY:
@@ -198,6 +394,9 @@ public final class NearbyListView extends LinearLayout {
                 return getResources().getString(R.string.fight_substitute);
             case BATTLE_DIZZINESS:
                 return getResources().getString(R.string.fight_dizziness);
+            case BATTLE_WAITING_SWAP:
+            case BATTLE_WAITING_SWAP_2:
+                return getResources().getString(R.string.fight_swap);
             default:
                 return String.valueOf(entity.battleState);
         }
@@ -297,6 +496,17 @@ public final class NearbyListView extends LinearLayout {
                 root.setBackgroundResource(R.drawable.bg_entity_special);
             else root.setBackgroundResource(R.drawable.bg_entity_normal);
             applyClick();
+        }
+
+        void applyTopMargin(boolean flush) {
+            ViewGroup.LayoutParams params = root.getLayoutParams();
+            if (!(params instanceof LinearLayout.LayoutParams)) return;
+            LinearLayout.LayoutParams layoutParams = (LinearLayout.LayoutParams) params;
+            int target = flush ? 0 : topMarginPx;
+            if (layoutParams.topMargin != target) {
+                layoutParams.topMargin = target;
+                root.setLayoutParams(layoutParams);
+            }
         }
 
         private void bindBadges(NearbyEntity entity, @Nullable Collection<String> alerts) {

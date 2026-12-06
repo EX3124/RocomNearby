@@ -29,7 +29,7 @@
     <string name="map_paint">Paint</string>
     <string name="map_paint_clear">Clear</string>
 
-    <string name="nearby_count">%1$d jini nearby</string>
+    <string name="nearby_count">%1$d jinis, %2$d players</string>
     <string name="nearby_level">Lv.%1$d</string>
     <string name="nearby_height_label">Height</string>
     <string name="nearby_weight_label">Weight</string>
@@ -40,6 +40,7 @@
     <string name="fight_substitute">Substitute</string>
     <string name="fight_dizziness">Dizziness</string>
     <string name="fight_leave">Leave</string>
+    <string name="fight_swap">Waiting for jini swap</string>
 
     <string name="overlay_button">Float window</string>
     <string name="overlay_empty">Display during battle</string>
@@ -62,4 +63,5 @@
     <string name="badge_small">Teeny</string>
     <string name="badge_high">Melodious</string>
     <string name="badge_low">Booming Voice</string>
+
 </resources>

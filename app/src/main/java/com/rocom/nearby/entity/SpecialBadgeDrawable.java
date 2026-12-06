@@ -77,7 +77,7 @@ final class SpecialBadgeDrawable extends Drawable {
     }
 
     private Shader createStrangeShader(RectF r) {
-        int[] colors = { STRANGE_YELLOW, STRANGE_GREEN, STRANGE_BLUE, STRANGE_RED, STRANGE_PINK, STRANGE_ORANGE };
+        int[] colors = {STRANGE_YELLOW, STRANGE_GREEN, STRANGE_BLUE, STRANGE_RED, STRANGE_PINK, STRANGE_ORANGE};
         double alphaDeg = Math.toDegrees(Math.atan2(r.height() / 2.0, r.width() / 2.0));
         float alpha = (float) Math.max(1.0, Math.min(89.0, alphaDeg));
         float rightBottom = alpha;

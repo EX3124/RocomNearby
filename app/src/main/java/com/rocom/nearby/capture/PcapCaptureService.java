@@ -11,6 +11,7 @@ import com.rocom.nearby.R;
 import com.rocom.nearby.map.MapPaint;
 import com.rocom.nearby.map.NearbyRuntime;
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 import com.rocom.nearby.net.NearbyPacketPipeline;
 import com.rocom.nearby.net.SpeciesNames;
 import com.rocom.nearby.net.SpeciesSizes;
@@ -87,6 +88,11 @@ public class PcapCaptureService extends Service {
                     publishedEntityLog = summary;
                 NearbyRuntime.publishEntities(entities);
             }
+
+            @Override
+            public void onPlayers(List<NearbyPlayer> players) {
+                NearbyRuntime.publishPlayers(players);
+            }
         });
     }
 
@@ -146,7 +152,7 @@ public class PcapCaptureService extends Service {
         try {
             startForeground(CaptureNotification.NOTIFICATION_ID, CaptureNotification.build(this));
             return true;
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             return false;
         }
     }
@@ -253,7 +259,8 @@ public class PcapCaptureService extends Service {
         byte[] buffer = new byte[64 * 1024];
         int length;
         while (running && (length = input.read(buffer)) != -1) {
-            if (length == 0) continue;
+            if (length == 0)
+                continue;
             writeBytes(buffer, length);
             publishProgress();
         }
@@ -271,7 +278,7 @@ public class PcapCaptureService extends Service {
         try {
             Thread.sleep(millis);
             return true;
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             Thread.currentThread().interrupt();
             return false;
         }
@@ -285,7 +292,7 @@ public class PcapCaptureService extends Service {
                 candidate.setReuseAddress(true);
                 candidate.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 4);
                 return candidate;
-            } catch (Throwable e) {
+            } catch (Throwable ignored) {
                 closeSocketQuietly(candidate);
             }
         }
@@ -310,7 +317,7 @@ public class PcapCaptureService extends Service {
                 }
                 CaptureRuntime.publish(CaptureRuntime.State.LISTENING, bytesReceived, recordCounter.packets(), outputFile != null ? outputFile.getAbsolutePath() : null, "", listenPort, false);
             }
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             if (running)
                 CaptureRuntime.publish(CaptureRuntime.State.LISTENING, bytesReceived, recordCounter.packets(), outputFile != null ? outputFile.getAbsolutePath() : null, "", listenPort, false);
         }
@@ -353,7 +360,7 @@ public class PcapCaptureService extends Service {
                 outputFile = new File(directory, "nearby_" + stamp + ".pcap");
                 fileOutput = new FileOutputStream(outputFile, false);
                 return true;
-            } catch (Throwable e) {
+            } catch (Throwable ignored) {
                 outputFile = null;
                 fileOutput = null;
                 return false;
@@ -371,7 +378,7 @@ public class PcapCaptureService extends Service {
         if (serverThread != null && serverThread != Thread.currentThread()) {
             try {
                 serverThread.join(1500);
-            } catch (Throwable e) {
+            } catch (Throwable ignored) {
                 Thread.currentThread().interrupt();
             }
         }
@@ -398,7 +405,7 @@ public class PcapCaptureService extends Service {
         if (serverThread != null && serverThread != Thread.currentThread()) {
             try {
                 serverThread.join(1000);
-            } catch (Throwable e) {
+            } catch (Throwable ignored) {
                 Thread.currentThread().interrupt();
             }
         }

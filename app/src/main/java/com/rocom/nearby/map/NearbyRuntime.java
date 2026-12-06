@@ -6,6 +6,7 @@ import android.os.Looper;
 import androidx.annotation.Nullable;
 
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class NearbyRuntime {
 
     private static final List<NearbyEntity> NO_ENTITIES = Collections.emptyList();
+    private static final List<NearbyPlayer> NO_PLAYERS = Collections.emptyList();
 
     public static final class Snapshot {
         public final int sceneId;
@@ -22,17 +24,19 @@ public final class NearbyRuntime {
         public final double selfX;
         public final double selfY;
         public final List<NearbyEntity> entities;
+        public final List<NearbyPlayer> players;
 
         Snapshot(int sceneId, boolean hasPosition, double selfX, double selfY) {
-            this(sceneId, hasPosition, selfX, selfY, NO_ENTITIES);
+            this(sceneId, hasPosition, selfX, selfY, NO_ENTITIES, NO_PLAYERS);
         }
 
-        Snapshot(int sceneId, boolean hasPosition, double selfX, double selfY, List<NearbyEntity> entities) {
+        Snapshot(int sceneId, boolean hasPosition, double selfX, double selfY, List<NearbyEntity> entities, List<NearbyPlayer> players) {
             this.sceneId = sceneId;
             this.hasPosition = hasPosition;
             this.selfX = selfX;
             this.selfY = selfY;
             this.entities = entities;
+            this.players = players;
         }
     }
 
@@ -70,13 +74,26 @@ public final class NearbyRuntime {
     public static void publishPosition(int sceneId, double worldX, double worldY) {
         if (!Double.isFinite(worldX) || !Double.isFinite(worldY)) return;
         Snapshot previous = current;
-        List<NearbyEntity> entities = previous.sceneId == sceneId || previous.sceneId == 0 ? previous.entities : NO_ENTITIES;
-        publish(new Snapshot(sceneId, true, worldX, worldY, entities));
+        boolean sameScene = previous.sceneId == sceneId || previous.sceneId == 0;
+        List<NearbyEntity> entities = sameScene ? previous.entities : NO_ENTITIES;
+        List<NearbyPlayer> players = sameScene ? previous.players : NO_PLAYERS;
+        publish(new Snapshot(sceneId, true, worldX, worldY, entities, players));
     }
 
     public static void publishEntities(@Nullable List<NearbyEntity> entities) {
         Snapshot previous = current;
-        publish(new Snapshot(previous.sceneId, previous.hasPosition, previous.selfX, previous.selfY, freeze(entities)));
+        publish(new Snapshot(previous.sceneId, previous.hasPosition, previous.selfX, previous.selfY, freeze(entities), previous.players));
+    }
+
+    public static void publishPlayers(@Nullable List<NearbyPlayer> newPlayers) {
+        Snapshot previous = current;
+        publish(new Snapshot(previous.sceneId, previous.hasPosition, previous.selfX, previous.selfY, previous.entities, freezePlayers(newPlayers)));
+    }
+
+    private static List<NearbyPlayer> freezePlayers(@Nullable List<NearbyPlayer> source) {
+        if (source == null || source.isEmpty())
+            return NO_PLAYERS;
+        return Collections.unmodifiableList(new ArrayList<>(source));
     }
 
     private static List<NearbyEntity> freeze(@Nullable List<NearbyEntity> entities) {
@@ -90,7 +107,11 @@ public final class NearbyRuntime {
     }
 
     public static void publishScene(int sceneId) {
-        if (sceneId <= 0) return;
+        if (sceneId <= 0) {
+            Snapshot previous = current;
+            publish(new Snapshot(previous.sceneId, previous.hasPosition, previous.selfX, previous.selfY, previous.entities, NO_PLAYERS));
+            return;
+        }
         publish(new Snapshot(sceneId, false, 0, 0));
     }
 

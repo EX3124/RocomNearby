@@ -16,8 +16,6 @@ import java.util.Set;
 
 final class NearbyTracker {
 
-    static final int MAX_RECORDS = 512;
-    static final int MAX_CARDS = 256;
     static final double BIND_RADIUS_CM = 1200;
     static final double SELF_TOKEN_RADIUS_CM = 80;
     static final int SELF_TOKEN_VOTES = 4;
@@ -146,8 +144,8 @@ final class NearbyTracker {
             visible.add(entry);
         }
         Collections.sort(visible, order(hasSelf));
-        List<NearbyEntity> out = new ArrayList<>(Math.min(visible.size(), MAX_CARDS));
-        for (int i = 0; i < visible.size() && i < MAX_CARDS; i++)
+        List<NearbyEntity> out = new ArrayList<>(visible.size());
+        for (int i = 0; i < visible.size(); i++)
             out.add(toEntity(visible.get(i).record));
         if (enemy != null) {
             List<NearbyEntity> cards = new ArrayList<>(enemies.size());
@@ -156,8 +154,6 @@ final class NearbyTracker {
                 cards.add(toBattleEntity(unit));
             }
             out.addAll(0, cards);
-            while (out.size() > MAX_CARDS)
-                out.remove(out.size() - 1);
         }
         return out;
     }
@@ -429,10 +425,6 @@ final class NearbyTracker {
         }
         Entry existing = byId.get(key);
         if (existing == null) {
-            if (byId.size() >= MAX_RECORDS)
-                makeRoom();
-            if (byId.size() >= MAX_RECORDS)
-                return false;
             byId.put(key, new Entry(key, record, now));
             return true;
         }
@@ -443,10 +435,6 @@ final class NearbyTracker {
                 setPosition(variant, record.x, record.y, record.z, now);
                 return false;
             }
-            if (byId.size() >= MAX_RECORDS)
-                makeRoom();
-            if (byId.size() >= MAX_RECORDS)
-                return false;
             byId.put(variantKey, new Entry(variantKey, record, now));
             return true;
         }
@@ -563,29 +551,6 @@ final class NearbyTracker {
         if (changed)
             entry.movedAt = now;
         return changed;
-    }
-
-    private void makeRoom() {
-        String oldestLeft = null;
-        long oldestLeftSeen = Long.MAX_VALUE;
-        String oldest = null;
-        long oldestSeen = Long.MAX_VALUE;
-        for (Map.Entry<String, Entry> candidate : byId.entrySet()) {
-            Entry entry = candidate.getValue();
-            if (entry.left && entry.seenAt < oldestLeftSeen) {
-                oldestLeftSeen = entry.seenAt;
-                oldestLeft = candidate.getKey();
-            }
-            if (entry.seenAt < oldestSeen) {
-                oldestSeen = entry.seenAt;
-                oldest = candidate.getKey();
-            }
-        }
-        String victim = oldestLeft != null ? oldestLeft : oldest;
-        if (victim != null) {
-            byId.remove(victim);
-            dropTokens(victim);
-        }
     }
 
     private void dropTokens(String key) {

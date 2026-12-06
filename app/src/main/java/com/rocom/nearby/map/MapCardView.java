@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 
 import com.rocom.nearby.R;
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 
 import java.util.List;
 
@@ -212,6 +213,14 @@ public class MapCardView extends LinearLayout {
         selfY = worldY;
         mapView.setSelf(worldX, worldY);
         mapView.invalidate();
+    }
+
+    public void setPlayers(@Nullable List<NearbyPlayer> players) {
+        mapView.setPlayers(players);
+    }
+
+    public void trackPlayer(@Nullable NearbyPlayer player) {
+        mapView.trackPlayer(player);
     }
 
     public boolean isFollowing() {

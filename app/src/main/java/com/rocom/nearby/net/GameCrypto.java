@@ -37,7 +37,7 @@ final class GameCrypto {
             Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
             return cipher.doFinal(data, cipherOffset, cipherLength);
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             return null;
         }
     }

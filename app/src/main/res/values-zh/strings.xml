@@ -24,7 +24,7 @@
     <string name="map_paint">染色</string>
     <string name="map_paint_clear">清空</string>
 
-    <string name="nearby_count">共 %1$d 只</string>
+    <string name="nearby_count">%1$d 只精灵, %2$d 名玩家</string>
     <string name="nearby_level">%1$d级</string>
     <string name="nearby_height_label">身高</string>
     <string name="nearby_weight_label">体重</string>
@@ -35,6 +35,7 @@
     <string name="fight_substitute">替补</string>
     <string name="fight_dizziness">眩晕</string>
     <string name="fight_leave">下场</string>
+    <string name="fight_swap">等待更换精灵</string>
 
     <string name="overlay_button">悬浮窗</string>
     <string name="overlay_empty">进入战斗后显示</string>
@@ -56,4 +57,5 @@
     <string name="badge_small">小不点</string>
     <string name="badge_high">婉转声</string>
     <string name="badge_low">粗嗓门</string>
+
 </resources>

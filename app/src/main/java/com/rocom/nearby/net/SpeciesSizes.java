@@ -63,7 +63,7 @@ public final class SpeciesSizes {
         try {
             int[] values = res.getIntArray(id);
             return values == null ? new int[0] : values;
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             return new int[0];
         }
     }

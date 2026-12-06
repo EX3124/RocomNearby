@@ -1,6 +1,7 @@
 package com.rocom.nearby.net;
 
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ public final class NearbyPacketPipeline {
         void onMapPosition(int sceneId, double x, double y);
         void onSceneChanged(int sceneId);
         void onEntities(List<NearbyEntity> entities);
+        void onPlayers(List<NearbyPlayer> players);
     }
 
     private static final int GAME_PORT = 8195;
@@ -170,6 +172,11 @@ public final class NearbyPacketPipeline {
                 @Override
                 public void onEntities(List<NearbyEntity> entities) {
                     listener.onEntities(entities);
+                }
+
+                @Override
+                public void onPlayers(List<NearbyPlayer> players) {
+                    listener.onPlayers(players);
                 }
             });
         }

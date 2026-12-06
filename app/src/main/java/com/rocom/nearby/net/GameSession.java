@@ -1,6 +1,7 @@
 package com.rocom.nearby.net;
 
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 
 import java.util.Arrays;
 import java.util.List;
@@ -11,11 +12,13 @@ final class GameSession {
         void onMapPosition(int sceneId, double x, double y);
         void onSceneChanged(int sceneId);
         void onEntities(List<NearbyEntity> entities);
+        void onPlayers(List<NearbyPlayer> players);
     }
 
     private final Listener listener;
     private final GameCrypto crypto = new GameCrypto();
     private final NearbyTracker tracker = new NearbyTracker();
+    private final NearbyPlayerTracker players = new NearbyPlayerTracker();
     private boolean keyVerified;
     private int sceneId;
     private double selfX = Double.NaN;
@@ -54,6 +57,8 @@ final class GameSession {
         if (plain.length < opcodeOffset + 2) return;
         int opcode = ((plain[opcodeOffset] & 0xFF) << 8) | (plain[opcodeOffset + 1] & 0xFF);
         if (opcode == 330 || opcode == 1043 || opcode == 1044) {
+            if (players.consume(opcode, plain))
+                listener.onPlayers(players.snapshot());
             long now = System.currentTimeMillis();
             if (tracker.consume(opcode, plain, now))
                 listener.onEntities(tracker.snapshot(now));
@@ -84,6 +89,8 @@ final class GameSession {
                 selfX = position.x;
                 selfY = position.y;
                 tracker.setSelfPosition(position.x, position.y);
+                if (players.noteSelfMoves(EntityParser.parseMoves(plain), position.x, position.y))
+                    listener.onPlayers(players.snapshot());
                 notifyIfReady();
             }
             return;
@@ -95,6 +102,8 @@ final class GameSession {
                 selfX = teleport.position.x;
                 selfY = teleport.position.y;
                 tracker.setSelfPosition(teleport.position.x, teleport.position.y);
+                players.reset();
+                listener.onPlayers(players.snapshot());
                 notifyIfReady();
             }
             return;
@@ -104,6 +113,7 @@ final class GameSession {
             if (newScene > 0 && newScene != sceneId) {
                 sceneId = newScene;
                 tracker.reset();
+                players.reset();
                 selfX = Double.NaN;
                 selfY = Double.NaN;
                 listener.onSceneChanged(sceneId);

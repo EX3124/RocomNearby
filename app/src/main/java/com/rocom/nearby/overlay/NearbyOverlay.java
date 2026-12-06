@@ -110,7 +110,7 @@ public final class NearbyOverlay {
                         }
                     })
                     .show();
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             requesting = false;
         }
     }

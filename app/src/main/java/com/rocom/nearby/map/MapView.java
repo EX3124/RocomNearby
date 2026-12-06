@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 import com.rocom.nearby.R;
 import com.rocom.nearby.entity.Badge;
 import com.rocom.nearby.entity.NearbyEntity;
+import com.rocom.nearby.entity.NearbyPlayer;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -88,6 +89,8 @@ public class MapView extends View {
     private double selfX = Double.NaN;
     private double selfY = Double.NaN;
     private List<NearbyEntity> entities = Collections.emptyList();
+    private List<NearbyPlayer> players = Collections.emptyList();
+    private String trackedPlayerKey;
     private int entityNormalColor;
     private int entitySpecialColor;
     private int entityPollutionColor;
@@ -471,7 +474,7 @@ public class MapView extends View {
         options.inScaled = false;
         try (InputStream stream = getContext().getAssets().open(path)) {
             return BitmapFactory.decodeStream(stream, null, options);
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             return null;
         }
     }
@@ -486,7 +489,7 @@ public class MapView extends View {
                 buffer.write(chunk, 0, read);
             byte[] data = buffer.toByteArray();
             return BitmapRegionDecoder.newInstance(data, 0, data.length, false);
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             return null;
         }
     }
@@ -542,9 +545,7 @@ public class MapView extends View {
                 options.inSampleSize = requestSample;
                 options.inScaled = false;
                 decoded = decoder.decodeRegion(request, options);
-            } catch (Throwable ignored) {
-                decoded = null;
-            }
+            } catch (Throwable ignored) {}
             final Bitmap result = decoded;
             post(() -> {
                 if (generation != decodeGeneration) {
@@ -639,6 +640,7 @@ public class MapView extends View {
         if (paintVisible && paint != null)
             drawPaint(canvas, scene);
         drawEntityMarkers(canvas, scene);
+        drawPlayerMarkers(canvas, scene);
         drawSelfMarker(canvas, scene);
         if (scene != null)
             requestRegionRendering();
@@ -710,7 +712,7 @@ public class MapView extends View {
             paintOverlay.recycle();
         try {
             paintOverlay = Bitmap.createBitmap(grid, grid, Bitmap.Config.ARGB_8888);
-        } catch (Throwable e) {
+        } catch (Throwable ignored) {
             paintOverlay = null;
             return;
         }
@@ -743,6 +745,64 @@ public class MapView extends View {
             entityFillPaint.setColor(entityColor(entity));
             canvas.drawCircle(x, y, glowRadius, glowPaint);
             canvas.drawCircle(x, y, radius, entityFillPaint);
+        }
+    }
+
+    public void setPlayers(@Nullable List<NearbyPlayer> newPlayers) {
+        if (newPlayers == null || newPlayers.isEmpty())
+            players = Collections.emptyList();
+        else players = Collections.unmodifiableList(new java.util.ArrayList<>(newPlayers));
+        followTrackedPlayer();
+        invalidate();
+    }
+
+    public void trackPlayer(@Nullable NearbyPlayer player) {
+        if (player == null || !player.hasPosition()) return;
+        trackedPlayerKey = player.identityKey();
+        trackedKey = null;
+        boolean wasFollowing = following;
+        following = false;
+        centerX = player.worldX;
+        centerY = player.worldY;
+        invalidate();
+        if (wasFollowing)
+            notifyFollow();
+    }
+
+    private void followTrackedPlayer() {
+        if (trackedPlayerKey == null) return;
+        if (following) {
+            trackedPlayerKey = null;
+            return;
+        }
+        for (int i = 0; i < players.size(); i++) {
+            NearbyPlayer candidate = players.get(i);
+            if (candidate == null || !trackedPlayerKey.equals(candidate.identityKey()))
+                continue;
+            if (!candidate.hasPosition()) return;
+            centerX = candidate.worldX;
+            centerY = candidate.worldY;
+            return;
+        }
+    }
+
+    private void drawPlayerMarkers(Canvas canvas, MapCatalog.Scene mapScene) {
+        if (players.isEmpty()) return;
+        float radius = dp(PLAYER_DOT_RADIUS_DP);
+        float glowRadius = radius + dp(PLAYER_GLOW_PAD_DP);
+        float margin = glowRadius;
+        int width = getWidth();
+        int height = getHeight();
+        for (int i = 0; i < players.size(); i++) {
+            NearbyPlayer player = players.get(i);
+            if (player == null || !player.hasPosition())
+                continue;
+            float x = offsetX + (float) (mapScene.imageX(player.worldX) * scale);
+            float y = offsetY + (float) (mapScene.imageY(player.worldY) * scale);
+            if (x < -margin || y < -margin || x > width + margin || y > height + margin)
+                continue;
+            canvas.drawCircle(x, y, glowRadius, glowPaint);
+            canvas.drawCircle(x, y, radius, markerFillPaint);
         }
     }
 

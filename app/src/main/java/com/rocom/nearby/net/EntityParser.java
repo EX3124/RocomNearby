@@ -6,9 +6,6 @@ import java.util.List;
 
 final class EntityParser {
 
-    static final int MIN_CFG_ID = 10000;
-    static final int MAX_CFG_ID = 999999;
-    private static final long MIN_TOKEN = 4294967296L;
     private static final long ABSENT = Long.MIN_VALUE;
     private static final int MAX_MOVES = 256;
 
@@ -96,8 +93,6 @@ final class EntityParser {
                 ProtoScan.Field tokenField = ProtoScan.first(body, 1, ProtoScan.WIRE_VARINT);
                 if (tokenField == null)
                     continue;
-                if (tokenField.varint < MIN_TOKEN)
-                    continue;
                 ProtoScan.Field positionField = ProtoScan.first(body, 3, ProtoScan.WIRE_LENGTH);
                 if (positionField == null)
                     continue;
@@ -176,7 +171,7 @@ final class EntityParser {
                 if (body.size() != 1 || body.get(0).number != 1 || body.get(0).wire != ProtoScan.WIRE_VARINT)
                     continue;
                 long token = body.get(0).varint;
-                if (token >= MIN_TOKEN && token != (token & 0xFFFFFFFFFFFFL))
+                if (token != 0L)
                     out.add(token);
             }
         }

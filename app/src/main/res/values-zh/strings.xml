@@ -36,6 +36,7 @@
     <string name="fight_dizziness">眩晕</string>
     <string name="fight_leave">下场</string>
     <string name="fight_swap">等待更换精灵</string>
+    <string name="fight_catch">已捕捉</string>
 
     <string name="overlay_button">悬浮窗</string>
     <string name="overlay_empty">进入战斗后显示</string>

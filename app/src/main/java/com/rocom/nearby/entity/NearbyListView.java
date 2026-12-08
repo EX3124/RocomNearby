@@ -368,6 +368,7 @@ public final class NearbyListView extends LinearLayout {
     public static final int BATTLE_DIZZINESS = 6228257;
     public static final int BATTLE_WAITING_SWAP = 4204545;
     public static final int BATTLE_WAITING_SWAP_2 = 4204577;
+    public static final int BATTLE_CATCH = 4204817;
 
     private String fightLabel(NearbyEntity entity) {
         switch ((int) entity.battleState) {
@@ -397,6 +398,8 @@ public final class NearbyListView extends LinearLayout {
             case BATTLE_WAITING_SWAP:
             case BATTLE_WAITING_SWAP_2:
                 return getResources().getString(R.string.fight_swap);
+            case BATTLE_CATCH:
+                return getResources().getString(R.string.fight_catch);
             default:
                 return String.valueOf(entity.battleState);
         }

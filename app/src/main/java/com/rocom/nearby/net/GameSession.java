@@ -64,22 +64,9 @@ final class GameSession {
                 listener.onEntities(tracker.snapshot(now));
             return;
         }
-        boolean battle = BattleTracker.handles(opcode);
-        boolean caught = CaughtParser.carriesCaught(opcode);
-        if (battle || caught) {
+        if (BattleTracker.handles(opcode)) {
             long now = System.currentTimeMillis();
-            boolean changed = false;
-            if (battle)
-                changed = tracker.consumeBattle(opcode, plain, now);
-            if (caught) {
-                List<CaughtParser.Caught> dossiers = CaughtParser.parse(plain);
-                if (!dossiers.isEmpty()) {
-                    int removed = tracker.consumeCaught(dossiers, now);
-                    if (removed > 0)
-                        changed = true;
-                }
-            }
-            if (changed)
+            if (tracker.consumeBattle(opcode, plain, now))
                 listener.onEntities(tracker.snapshot(now));
             return;
         }
@@ -101,6 +88,7 @@ final class GameSession {
                 sceneId = teleport.sceneId;
                 selfX = teleport.position.x;
                 selfY = teleport.position.y;
+                tracker.reset();
                 tracker.setSelfPosition(teleport.position.x, teleport.position.y);
                 players.reset();
                 listener.onPlayers(players.snapshot());

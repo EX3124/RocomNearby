@@ -19,30 +19,21 @@ final class NearbyTracker {
     static final double BIND_RADIUS_CM = 1200;
     static final double SELF_TOKEN_RADIUS_CM = 80;
     static final int SELF_TOKEN_VOTES = 4;
-    static final double MAX_DISTANCE_M = 120;
-    static final long MAX_AGE_MS = 90000L;
     private static final long BLOODLINE_NIGHTMARE = 23L;
     private static final long BLOODLINE_STRANGE = 24L;
     private static final long VARIANT_SHINY = 1L;
     private static final long VARIANT_WILD_POLLUTION = 4L;
     private static final long VARIANT_DRAGON_POLLUTION = 32L;
-    static final long CAUGHT_SUPPRESS_MS = 600000L;
-    static final long CAUGHT_SWEEP_MS = 60000L;
-    private static final int MIN_CFG_ID = EntityParser.MIN_CFG_ID;
-    private static final int MAX_CFG_ID = EntityParser.MAX_CFG_ID;
 
     private static final class Entry {
 
         final String key;
         final EntityRecord record;
-        long seenAt;
-        boolean left;
         long movedAt;
 
-        Entry(String key, EntityRecord record, long seenAt) {
+        Entry(String key, EntityRecord record) {
             this.key = key;
             this.record = record;
-            this.seenAt = seenAt;
         }
     }
 
@@ -55,11 +46,6 @@ final class NearbyTracker {
     private double selfY = Double.NaN;
     private long battleEntityToken;
     private String battleEntryKey;
-    private final Set<Long> goneTokens = new HashSet<>();
-    private final Map<String, Long> caughtSuppress = new HashMap<>();
-    private long caughtSuppressSweepAt;
-    private final List<String> fightingKeys = new ArrayList<>();
-    private long releasedToken;
 
     void reset() {
         byId.clear();
@@ -69,11 +55,6 @@ final class NearbyTracker {
         battle.reset();
         battleEntityToken = 0L;
         battleEntryKey = null;
-        goneTokens.clear();
-        fightingKeys.clear();
-        releasedToken = 0L;
-        caughtSuppress.clear();
-        caughtSuppressSweepAt = 0L;
     }
 
     void setSelfPosition(double worldX, double worldY) {
@@ -89,26 +70,18 @@ final class NearbyTracker {
         if (opcode == 330) {
             boolean changed = false;
             List<EntityRecord> records = EntityParser.parseSpawn(plain);
-            for (int i = 0; i < records.size(); i++) {
-                EntityRecord record = records.get(i);
-                if (record.token != 0 && goneTokens.contains(record.token))
-                    continue;
-                changed |= upsert(record, now);
-            }
+            for (int i = 0; i < records.size(); i++)
+                changed |= upsert(records.get(i), now);
             return changed;
         }
         if (opcode == 1043 || opcode == 1044) {
             boolean changed = false;
             List<EntityRecord> records = EntityParser.parseBatch(plain);
-            for (int i = 0; i < records.size(); i++) {
-                EntityRecord record = records.get(i);
-                if (record.token != 0 && goneTokens.contains(record.token))
-                    continue;
-                changed |= upsert(record, now);
-            }
-            List<Long> gone = EntityParser.parseDeparted(plain);
-            for (int i = 0; i < gone.size(); i++)
-                changed |= markGone(gone.get(i), now);
+            for (int i = 0; i < records.size(); i++)
+                changed |= upsert(records.get(i), now);
+            List<Long> departed = EntityParser.parseDeparted(plain);
+            for (int i = 0; i < departed.size(); i++)
+                changed |= removeByToken(departed.get(i));
             List<EntityParser.Move> moves = EntityParser.parseMoves(plain);
             for (int i = 0; i < moves.size(); i++)
                 changed |= applyMove(moves.get(i), now);
@@ -121,25 +94,15 @@ final class NearbyTracker {
         battle.expireIfStale(now);
         List<BattleUnit> enemies = battle.enemies();
         BattleUnit enemy = enemies.isEmpty() ? null : enemies.get(0);
-        if (enemy == null && (battleEntityToken != 0L || battleEntryKey != null || battle.result() != null))
-            settleBattle(now);
-        Entry fighting = enemy == null ? null : findBattleEntry(enemy);
-        List<Entry> fightingEntries = new ArrayList<>();
-        if (enemy != null) {
-            fightingKeys.clear();
-            fightingKeys.add(fighting == null ? null : fighting.key);
+        if (enemy == null) {
+            battleEntityToken = 0L;
+            battleEntryKey = null;
         }
-        if (fighting != null)
-            fightingEntries.add(fighting);
+        Entry fighting = enemy == null ? null : findBattleEntry(enemy);
         boolean hasSelf = Double.isFinite(selfX) && Double.isFinite(selfY);
         List<Entry> visible = new ArrayList<>();
         for (Entry entry : byId.values()) {
-            if (entry.left || fightingEntries.contains(entry))
-                continue;
-            if (hasSelf) {
-                if (distanceMeters(entry.record) > MAX_DISTANCE_M)
-                    continue;
-            } else if (now - entry.seenAt > MAX_AGE_MS)
+            if (entry == fighting)
                 continue;
             visible.add(entry);
         }
@@ -147,129 +110,39 @@ final class NearbyTracker {
         List<NearbyEntity> out = new ArrayList<>(visible.size());
         for (int i = 0; i < visible.size(); i++)
             out.add(toEntity(visible.get(i).record));
-        if (enemy != null) {
+        if (!enemies.isEmpty()) {
             List<NearbyEntity> cards = new ArrayList<>(enemies.size());
-            for (int i = 0; i < enemies.size(); i++) {
-                BattleUnit unit = enemies.get(i);
-                cards.add(toBattleEntity(unit));
-            }
+            for (int i = 0; i < enemies.size(); i++)
+                cards.add(toBattleEntity(enemies.get(i)));
             out.addAll(0, cards);
         }
         return out;
     }
 
-    private void settleBattle(long now) {
-        BattleParser.Result result = battle.result();
-        List<BattleUnit> units = battle.lastEnemies();
-        boolean hasResult = result != null && result.hasResult;
-        int onField = battle.lastOnField();
-        for (int i = 0; i < units.size(); i++) {
-            BattleUnit unit = units.get(i);
-            Entry entry = entryOf(i, unit);
-            boolean captured = result != null && result.capturedMatches(unit);
-            boolean killed = !captured && hasResult && i < onField;
-            if (captured || killed)
-                drop(entry, now, captured);
-            else if (entry != null && entry.left) {
-                entry.left = false;
-                entry.seenAt = now;
+    private boolean removeByToken(long token) {
+        if (token == 0L)
+            return false;
+        String hex = Long.toHexString(token);
+        boolean removed = false;
+        String boundKey = tokenToKey.get(hex);
+        if (boundKey != null) {
+            Entry bound = byId.get(boundKey);
+            if (bound != null && bound.record.token == token) {
+                byId.remove(boundKey);
+                dropTokens(boundKey);
+                removed = true;
             }
+            tokenToKey.remove(hex);
         }
-        releasedToken = hasResult ? 0L : battleEntityToken;
-        battle.clearResult();
-        battleEntityToken = 0L;
-        battleEntryKey = null;
-        fightingKeys.clear();
-    }
-
-    private Entry entryOf(int index, BattleUnit unit) {
-        String key = index < fightingKeys.size() ? fightingKeys.get(index) : null;
-        if (key != null) {
-            Entry entry = byId.get(key);
-            if (entry != null)
-                return entry;
-        }
-        return index == 0 ? findBattleEntry(unit) : null;
-    }
-
-    private void drop(Entry entry, long now, boolean ban) {
-        if (entry == null) return;
-        if (!entry.left) {
-            entry.left = true;
-            entry.seenAt = now;
-            dropTokens(entry.key);
-        }
-        if (ban && entry.record.token != 0)
-            goneTokens.add(entry.record.token);
-    }
-
-    int consumeCaught(List<CaughtParser.Caught> caught, long now) {
-        if (caught == null || caught.isEmpty())
-            return 0;
-        int removed = 0;
-        for (int i = 0; i < caught.size(); i++)
-            removed += removeCaught(caught.get(i), now);
-        return removed;
-    }
-
-    private int removeCaught(CaughtParser.Caught caught, long now) {
-        int removed = 0;
         for (Iterator<Map.Entry<String, Entry>> iterator = byId.entrySet().iterator(); iterator.hasNext();) {
-            Entry entry = iterator.next().getValue();
-            if (!sameSprite(entry.record, caught))
+            Map.Entry<String, Entry> item = iterator.next();
+            if (item.getValue().record.token != token)
                 continue;
             iterator.remove();
-            dropTokens(entry.key);
-            removed++;
+            dropTokens(item.getKey());
+            removed = true;
         }
-        if (removed == 0)
-            return 0;
-        caughtSuppress.put(caughtSignature(caught.baseConfId, caught.height, caught.weight), now + CAUGHT_SUPPRESS_MS);
-        long sweepAt = now + CAUGHT_SWEEP_MS;
-        caughtSuppressSweepAt = caughtSuppressSweepAt == 0L ? sweepAt : Math.min(caughtSuppressSweepAt, sweepAt);
         return removed;
-    }
-
-    private static boolean sameSprite(EntityRecord record, CaughtParser.Caught caught) {
-        if (record.height != caught.height || record.weight != caught.weight)
-            return false;
-        long species = SpeciesSizes.speciesForForm(record.cfgId);
-        if (species <= 0L || species != caught.baseConfId)
-            return false;
-        return !(caught.hasVoice && record.hasVoice() && record.voice != caught.voice);
-    }
-
-    private static String caughtSignature(long species, long height, long weight) {
-        return species + ":" + height + ":" + weight;
-    }
-
-    private static String caughtSignature(EntityRecord record) {
-        long species = SpeciesSizes.speciesForForm(record.cfgId);
-        if (species <= 0L)
-            return null;
-        return caughtSignature(species, record.height, record.weight);
-    }
-
-    private boolean isSuppressed(EntityRecord record, long now) {
-        if (caughtSuppress.isEmpty())
-            return false;
-        if (caughtSuppressSweepAt != 0L && now > caughtSuppressSweepAt) {
-            for (Iterator<Map.Entry<String, Long>> iterator = caughtSuppress.entrySet().iterator(); iterator.hasNext();) {
-                if (iterator.next().getValue() <= now)
-                    iterator.remove();
-            }
-            caughtSuppressSweepAt = now + CAUGHT_SWEEP_MS;
-        }
-        String signature = caughtSignature(record);
-        if (signature == null)
-            return false;
-        Long until = caughtSuppress.get(signature);
-        if (until == null)
-            return false;
-        if (until > now)
-            return true;
-        caughtSuppress.remove(signature);
-        return false;
     }
 
     boolean consumeBattle(int opcode, byte[] plain, long now) {
@@ -279,7 +152,6 @@ final class NearbyTracker {
             if (token != 0L && token != battleEntityToken) {
                 battleEntityToken = token;
                 battleEntryKey = null;
-                releasedToken = 0L;
                 changed = true;
             }
         }
@@ -413,19 +285,14 @@ final class NearbyTracker {
     private boolean upsert(EntityRecord record, long now) {
         if (!isTrackable(record))
             return false;
-        if (isSuppressed(record, now))
-            return false;
         String key = keyOf(record);
         if (key == null)
             return false;
-        if (record.token != 0) {
+        if (record.token != 0)
             tokenToKey.put(Long.toHexString(record.token), key);
-            if (record.token == releasedToken)
-                releasedToken = 0L;
-        }
         Entry existing = byId.get(key);
         if (existing == null) {
-            byId.put(key, new Entry(key, record, now));
+            byId.put(key, new Entry(key, record));
             return true;
         }
         if (existing.record.cfgId != record.cfgId || existing.record.height != record.height || existing.record.weight != record.weight) {
@@ -435,24 +302,16 @@ final class NearbyTracker {
                 setPosition(variant, record.x, record.y, record.z, now);
                 return false;
             }
-            byId.put(variantKey, new Entry(variantKey, record, now));
+            byId.put(variantKey, new Entry(variantKey, record));
             return true;
         }
-        if (existing.movedAt != 0) {
-            boolean wasLeft = existing.left;
-            existing.seenAt = now;
-            existing.left = false;
-            return wasLeft;
-        }
-        boolean wasLeft = existing.left;
-        boolean moved = setPosition(existing, record.x, record.y, record.z, now);
-        return moved || wasLeft;
+        if (existing.movedAt != 0)
+            return false;
+        return setPosition(existing, record.x, record.y, record.z, now);
     }
 
     private static boolean isTrackable(EntityRecord record) {
         if (record.height <= 0 || record.weight <= 0)
-            return false;
-        if (record.cfgId < MIN_CFG_ID || record.cfgId > MAX_CFG_ID)
             return false;
         if (record.uniqueId == 0)
             return false;
@@ -465,27 +324,6 @@ final class NearbyTracker {
         if (record.refreshId != 0)
             return "r" + record.cfgId + ":" + record.refreshId;
         return "c" + record.cfgId + ":" + Math.round(record.x / 1000.0) + ":" + Math.round(record.y / 1000.0);
-    }
-
-    private boolean markGone(long id, long now) {
-        if (id == releasedToken)
-            return false;
-        Entry entry = byId.get("u" + id);
-        if (entry == null) {
-            for (Entry candidate : byId.values()) {
-                if (candidate.record.uniqueId == id || candidate.record.actorId == id || candidate.record.token == id) {
-                    entry = candidate;
-                    break;
-                }
-            }
-        }
-        if (entry == null || entry.left)
-            return false;
-        entry.left = true;
-        entry.seenAt = now;
-        dropTokens(entry.key);
-        goneTokens.add(entry.record.token != 0 ? entry.record.token : id);
-        return true;
     }
 
     private boolean applyMove(EntityParser.Move move, long now) {
@@ -530,7 +368,7 @@ final class NearbyTracker {
         Entry best = null;
         double bestDistance = Double.MAX_VALUE;
         for (Entry entry : byId.values()) {
-            if (entry.left || bound.contains(entry.key))
+            if (bound.contains(entry.key))
                 continue;
             double distance = Math.hypot(entry.record.x - x, entry.record.y - y);
             if (distance > BIND_RADIUS_CM || distance >= bestDistance)
@@ -546,8 +384,6 @@ final class NearbyTracker {
         entry.record.x = x;
         entry.record.y = y;
         entry.record.z = z;
-        entry.seenAt = now;
-        entry.left = false;
         if (changed)
             entry.movedAt = now;
         return changed;

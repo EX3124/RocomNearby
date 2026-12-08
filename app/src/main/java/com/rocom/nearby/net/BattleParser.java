@@ -22,12 +22,6 @@ final class BattleParser {
     private static final int FIELD_BATTLESTATE = 24;
     private static final int FIELD_BATTLEORDER = 25;
     private static final int FIELD_SLOT_INFO = 1;
-    private static final int FIELD_KILL_MARKER = 4;
-    private static final int FIELD_PET_SPECIES = 12;
-    private static final long MIN_HEIGHT_CM = 10L;
-    private static final long MAX_HEIGHT_CM = 500L;
-    private static final long MIN_WEIGHT_G = 100L;
-    private static final long MAX_WEIGHT_G = 1000000L;
     private static final int FIELD_SIDES = 6;
     private static final int FIELD_ENEMY_SIDE = 6;
     private static final int FIELD_SLOT_4886 = 2;
@@ -292,65 +286,6 @@ final class BattleParser {
         return field == null ? 0L : field.varint;
     }
 
-    static final class Result {
-
-        final boolean hasResult;
-        final List<long[]> captured;
-
-        Result(boolean hasResult, List<long[]> captured) {
-            this.hasResult = hasResult;
-            this.captured = captured;
-        }
-
-        boolean capturedMatches(BattleUnit unit) {
-            for (int i = 0; i < captured.size(); i++) {
-                long[] print = captured.get(i);
-                if (print[0] == unit.level && print[1] == unit.height && print[2] == unit.weight && print[3] == unit.voice)
-                    return true;
-            }
-            return false;
-        }
-    }
-
-    static Result parseResult(byte[] plain) {
-        if (plain == null || plain.length < MIN_FRAME)
-            return new Result(false, Collections.emptyList());
-        int start = ProtoScan.findMessageStart(plain);
-        if (start < 0)
-            return new Result(false, Collections.emptyList());
-        List<ProtoScan.Field> top = ProtoScan.scan(plain, start, plain.length);
-        ProtoScan.Field loot = null;
-        for (int i = 0; i < top.size(); i++) {
-            ProtoScan.Field field = top.get(i);
-            if (field.number == FIELD_KILL_MARKER && field.wire == ProtoScan.WIRE_LENGTH)
-                loot = field;
-        }
-        boolean hasResult = loot != null && loot.valueEnd > loot.valueStart;
-        List<long[]> captured = new ArrayList<>();
-        collectCaptured(plain, loot, 0, captured);
-        return new Result(hasResult, captured);
-    }
-
-    private static void collectCaptured(byte[] buf, ProtoScan.Field parent, int depth, List<long[]> out) {
-        if (parent == null || depth > MAX_DEPTH) return;
-        List<ProtoScan.Field> fields = ProtoScan.scan(buf, parent.valueStart, parent.valueEnd);
-        long[] print = fingerprint(fields);
-        if (print != null) {
-            for (int i = 0; i < out.size(); i++) {
-                long[] seen = out.get(i);
-                if (seen[0] == print[0] && seen[1] == print[1] && seen[2] == print[2] && seen[3] == print[3])
-                    return;
-            }
-            out.add(print);
-            return;
-        }
-        for (int i = 0; i < fields.size(); i++) {
-            ProtoScan.Field field = fields.get(i);
-            if (field.wire == ProtoScan.WIRE_LENGTH)
-                collectCaptured(buf, field, depth + 1, out);
-        }
-    }
-
     private static BattleUnit withSlot(BattleUnit unit, byte[] plain, ProtoScan.Field slot) {
         List<ProtoScan.Field> kids = ProtoScan.scan(plain, slot.valueStart, slot.valueEnd);
         ProtoScan.Field info = ProtoScan.first(kids, FIELD_SLOT_INFO, ProtoScan.WIRE_LENGTH);
@@ -362,28 +297,5 @@ final class BattleParser {
             battleOrder = value(inner, FIELD_BATTLEORDER);
         }
         return new BattleUnit(unit.gid, unit.speciesId, unit.confId, unit.level, unit.height, unit.weight, unit.voice, unit.nature, unit.variant, unit.bloodLine, unit.gender, battleState, battleOrder);
-    }
-
-    private static long[] fingerprint(List<ProtoScan.Field> fields) {
-        ProtoScan.Field level = ProtoScan.first(fields, FIELD_LEVEL, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field height = ProtoScan.first(fields, FIELD_HEIGHT, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field weight = ProtoScan.first(fields, FIELD_WEIGHT, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field voice = ProtoScan.first(fields, FIELD_VOICE, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field species = ProtoScan.first(fields, FIELD_PET_SPECIES, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field other = ProtoScan.first(fields, FIELD_SPECIES, ProtoScan.WIRE_VARINT);
-        if (level == null || height == null || weight == null || voice == null)
-            return null;
-        long sp = 0L;
-        if (species != null)
-            sp = Math.max(sp, species.varint);
-        if (other != null)
-            sp = Math.max(sp, other.varint);
-        if (sp <= MIN_SPECIES)
-            return null;
-        if (height.varint < MIN_HEIGHT_CM || height.varint > MAX_HEIGHT_CM)
-            return null;
-        if (weight.varint < MIN_WEIGHT_G || weight.varint > MAX_WEIGHT_G)
-            return null;
-        return new long[]{level.varint, height.varint, weight.varint, voice.varint};
     }
 }

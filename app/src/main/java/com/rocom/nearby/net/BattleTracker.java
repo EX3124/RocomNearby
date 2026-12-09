@@ -146,11 +146,11 @@ final class BattleTracker {
     }
 
     private static boolean isOnField(long state) {
-        return state == NearbyListView.BATTLE_FIGHTING_MULTI || state == NearbyListView.BATTLE_FIGHTING || state == NearbyListView.BATTLE_FIGHTING_STORY || state == NearbyListView.BATTLE_FIGHTING_TIMED || state == NearbyListView.BATTLE_FIGHTING_BOSS || state == NearbyListView.BATTLE_DIZZINESS;
+        return state == NearbyListView.BATTLE_FIGHTING_MULTI || state == NearbyListView.BATTLE_FIGHTING || state == NearbyListView.BATTLE_FIGHTING_STORY || state == NearbyListView.BATTLE_FIGHTING_TIMED || state == NearbyListView.BATTLE_FIGHTING_BOSS || state == NearbyListView.BATTLE_DIZZINESS || state == NearbyListView.BATTLE_FIGHTING_DRAGON || state == NearbyListView.BATTLE_FIGHTING_DRAGON_2;
     }
 
     private static boolean isSubstitute(long state) {
-        return state == NearbyListView.BATTLE_SUBSTITUTE || state == NearbyListView.BATTLE_SUBSTITUTE_STORY;
+        return state == NearbyListView.BATTLE_SUBSTITUTE || state == NearbyListView.BATTLE_SUBSTITUTE_STORY || state == NearbyListView.BATTLE_CATCH;
     }
 
     private void trackSlots(List<BattleUnit> units) {

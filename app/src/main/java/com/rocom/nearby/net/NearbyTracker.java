@@ -23,6 +23,7 @@ final class NearbyTracker {
     private static final long BLOODLINE_STRANGE = 24L;
     private static final long VARIANT_SHINY = 1L;
     private static final long VARIANT_WILD_POLLUTION = 4L;
+    private static final long VARIANT_COLORFUL = 8L;
     private static final long VARIANT_DRAGON_POLLUTION = 32L;
 
     private static final class Entry {
@@ -180,6 +181,8 @@ final class NearbyTracker {
             addBadge(out, Badge.of(Badge.Kind.STRANGE));
         if (unit.variant == VARIANT_SHINY)
             addBadge(out, Badge.of(Badge.Kind.SHINY));
+        if (unit.variant == VARIANT_COLORFUL)
+            addBadge(out, Badge.of(Badge.Kind.COLORFUL));
         addBloodlineBadge(out, unit.bloodLine);
         addSizeBadge(out, SpeciesSizes.weightPercentileForSpecies(unit.speciesId, unit.weight));
         addVoiceBadge(out, unit.voice);

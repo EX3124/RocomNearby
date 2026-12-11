@@ -370,7 +370,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateSceneSubtitle() {
         if (sceneSubtitle == null) return;
-        if (sceneId <= 0) {
+        if (sceneId == 0) {
             sceneSubtitle.setText("");
             return;
         }
@@ -592,8 +592,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateMapContent() {
         if (mapCard == null) return;
-        int targetSceneId = nearby.hasPosition && nearby.sceneId > 0 ? nearby.sceneId : sceneId;
-        MapCatalog.Scene targetScene = targetSceneId > 0 ? MapCatalog.find(targetSceneId) : null;
+        int targetSceneId = nearby.hasPosition && nearby.sceneId != 0 ? nearby.sceneId : sceneId;
+        MapCatalog.Scene targetScene = targetSceneId != 0 ? MapCatalog.find(targetSceneId) : null;
         boolean canShow = targetScene != null && hasLivePosition();
         if (canShow && pendingMapExpand) {
             pendingMapExpand = false;

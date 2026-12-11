@@ -13,7 +13,6 @@ final class PlayerParser {
     static final long KIND_PLAYER = 1L;
     private static final int MAX_DEPTH = 14;
     private static final int MAX_NICKNAME_BYTES = 48;
-    private static final long MAX_TOKEN_MIN = 4294967296L;
 
     static final class Entry {
 
@@ -161,31 +160,29 @@ final class PlayerParser {
         int start = ProtoScan.findMessageStart(plain);
         if (start < 0)
             return new ArrayList<>();
-        Map<Long, Motion> out = new LinkedHashMap<>();
-        collectMotions(plain, ProtoScan.scan(plain, start, plain.length), 0, out);
-        return new ArrayList<>(out.values());
-    }
-
-    private static void collectMotions(byte[] buf, List<ProtoScan.Field> fields, int depth, Map<Long, Motion> out) {
-        if (depth > MAX_DEPTH) return;
-        ProtoScan.Field token = ProtoScan.first(fields, 1, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field stamp = ProtoScan.first(fields, 2, ProtoScan.WIRE_VARINT);
-        ProtoScan.Field position = ProtoScan.first(fields, 3, ProtoScan.WIRE_LENGTH);
-        if (token != null && token.varint >= MAX_TOKEN_MIN && stamp != null && position != null) {
-            double[] xyz = ProtoScan.strictPosition(buf, position.valueStart, position.valueEnd);
-            if (xyz != null) {
-                out.put(token.varint, new Motion(token.varint, xyz[0], xyz[1], xyz[2]));
-                return;
-            }
-        }
-        for (int i = 0; i < fields.size(); i++) {
-            ProtoScan.Field field = fields.get(i);
-            if (field.wire != ProtoScan.WIRE_LENGTH)
+        List<ProtoScan.Field> root = ProtoScan.scan(plain, start, plain.length);
+        ProtoScan.Field bucket = ProtoScan.first(root, 1, ProtoScan.WIRE_LENGTH);
+        if (bucket == null)
+            return new ArrayList<>();
+        List<ProtoScan.Field> updates = ProtoScan.scan(plain, bucket.valueStart, bucket.valueEnd);
+        List<Motion> out = null;
+        for (int i = 0; i < updates.size(); i++) {
+            ProtoScan.Field update = updates.get(i);
+            if (update.number != 11 || update.wire != ProtoScan.WIRE_LENGTH)
                 continue;
-            List<ProtoScan.Field> children = ProtoScan.scan(buf, field.valueStart, field.valueEnd);
-            if (!children.isEmpty())
-                collectMotions(buf, children, depth + 1, out);
+            List<ProtoScan.Field> record = ProtoScan.scan(plain, update.valueStart, update.valueEnd);
+            ProtoScan.Field token = ProtoScan.first(record, 1, ProtoScan.WIRE_VARINT);
+            ProtoScan.Field position = ProtoScan.first(record, 3, ProtoScan.WIRE_LENGTH);
+            if (token == null || token.varint == 0L || position == null)
+                continue;
+            double[] xyz = ProtoScan.strictPosition(plain, position.valueStart, position.valueEnd);
+            if (xyz == null)
+                continue;
+            if (out == null)
+                out = new ArrayList<>(4);
+            out.add(new Motion(token.varint, xyz[0], xyz[1], xyz[2]));
         }
+        return out == null ? new ArrayList<>() : out;
     }
 
     private static void collectBodies(byte[] buf, List<ProtoScan.Field> fields, int depth, Map<Long, Body> out) {
@@ -225,7 +222,7 @@ final class PlayerParser {
         if (gender == null)
             return null;
         ProtoScan.Field token = ProtoScan.first(fields, 2, ProtoScan.WIRE_VARINT);
-        long tokenValue = token != null && token.varint >= MAX_TOKEN_MIN ? token.varint : 0L;
+        long tokenValue = token != null ? token.varint : 0L;
         boolean hasPosition = false;
         double x = Double.NaN;
         double y = Double.NaN;

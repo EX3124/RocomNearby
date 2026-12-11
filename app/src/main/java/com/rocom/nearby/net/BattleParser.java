@@ -8,11 +8,9 @@ import java.util.Set;
 
 final class BattleParser {
 
-    private static final int FIELD_GID = 1;
-    private static final int FIELD_CONF_ID = 2;
     private static final int FIELD_NATURE = 7;
     private static final int FIELD_LEVEL = 10;
-    private static final int FIELD_SPECIES = 15;
+    private static final int FIELD_BASE_CONF_ID = 15;
     private static final int FIELD_HEIGHT = 26;
     private static final int FIELD_WEIGHT = 27;
     private static final int FIELD_VOICE = 93;
@@ -33,7 +31,6 @@ final class BattleParser {
     private static final int FIELD_UNIT = 2;
     private static final int FIELD_ON_FIELD = 5;
     private static final int FIELD_UPDATE = 3;
-    private static final long MIN_SPECIES = 1000L;
     private static final int MAX_DEPTH = 8;
     private static final int MIN_START = 8;
     private static final int MAX_START = 20;
@@ -164,26 +161,13 @@ final class BattleParser {
             List<BattleUnit> roster = new ArrayList<>();
             collect(plain, child.valueStart, child.valueEnd, 0, roster);
             for (int j = 0; j < roster.size(); j++) {
-                if (hasFingerprint(enemy, roster.get(j))) {
+                if (hasKey(enemy, roster.get(j).key())) {
                     teams.add(id);
                     break;
                 }
             }
         }
         return teams;
-    }
-
-    private static String fingerprint(BattleUnit unit) {
-        return unit.speciesId + ":" + unit.height + ":" + unit.weight + ":" + unit.voice;
-    }
-
-    private static boolean hasFingerprint(List<BattleUnit> units, BattleUnit other) {
-        String key = fingerprint(other);
-        for (int i = 0; i < units.size(); i++) {
-            if (fingerprint(units.get(i)).equals(key))
-                return true;
-        }
-        return false;
     }
 
     private static boolean hasKey(List<BattleUnit> units, String key) {
@@ -251,8 +235,8 @@ final class BattleParser {
     }
 
     private static BattleUnit accept(List<ProtoScan.Field> fields) {
-        ProtoScan.Field species = ProtoScan.first(fields, FIELD_SPECIES, ProtoScan.WIRE_VARINT);
-        if (species == null || species.varint <= MIN_SPECIES)
+        ProtoScan.Field baseConfId = ProtoScan.first(fields, FIELD_BASE_CONF_ID, ProtoScan.WIRE_VARINT);
+        if (baseConfId == null)
             return null;
         ProtoScan.Field height = ProtoScan.first(fields, FIELD_HEIGHT, ProtoScan.WIRE_VARINT);
         if (height == null || height.varint <= 0)
@@ -263,7 +247,7 @@ final class BattleParser {
         ProtoScan.Field voice = ProtoScan.first(fields, FIELD_VOICE, ProtoScan.WIRE_VARINT);
         if (voice == null)
             return null;
-        return new BattleUnit(value(fields, FIELD_GID), species.varint, value(fields, FIELD_CONF_ID), value(fields, FIELD_LEVEL), height.varint, weight.varint, voice.varint, value(fields, FIELD_NATURE), value(fields, FIELD_VARIANT), value(fields, FIELD_BLOODLINE), value(fields, FIELD_GENDER), 0L, 0L);
+        return new BattleUnit(baseConfId.varint, value(fields, FIELD_LEVEL), height.varint, weight.varint, voice.varint, value(fields, FIELD_NATURE), value(fields, FIELD_VARIANT), value(fields, FIELD_BLOODLINE), value(fields, FIELD_GENDER), 0L, 0L);
     }
 
     static long parseSnapshotToken(byte[] plain) {
@@ -296,6 +280,6 @@ final class BattleParser {
             battleState = value(inner, FIELD_BATTLESTATE);
             battleOrder = value(inner, FIELD_BATTLEORDER);
         }
-        return new BattleUnit(unit.gid, unit.speciesId, unit.confId, unit.level, unit.height, unit.weight, unit.voice, unit.nature, unit.variant, unit.bloodLine, unit.gender, battleState, battleOrder);
+        return new BattleUnit(unit.baseConfId, unit.level, unit.height, unit.weight, unit.voice, unit.nature, unit.variant, unit.bloodLine, unit.gender, battleState, battleOrder);
     }
 }

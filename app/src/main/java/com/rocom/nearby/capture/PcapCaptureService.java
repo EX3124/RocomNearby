@@ -13,8 +13,7 @@ import com.rocom.nearby.map.NearbyRuntime;
 import com.rocom.nearby.entity.NearbyEntity;
 import com.rocom.nearby.entity.NearbyPlayer;
 import com.rocom.nearby.net.NearbyPacketPipeline;
-import com.rocom.nearby.net.SpeciesNames;
-import com.rocom.nearby.net.SpeciesSizes;
+import com.rocom.nearby.net.ArrayParse;
 
 import java.util.List;
 
@@ -59,8 +58,7 @@ public class PcapCaptureService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        SpeciesNames.load(this);
-        SpeciesSizes.load(this);
+        ArrayParse.load(this);
         packetPipeline = new NearbyPacketPipeline(new NearbyPacketPipeline.Listener() {
             @Override
             public void onMapPosition(int sceneId, double x, double y) {

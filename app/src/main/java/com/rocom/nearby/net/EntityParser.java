@@ -6,26 +6,6 @@ import java.util.List;
 
 final class EntityParser {
 
-    private static final long ABSENT = Long.MIN_VALUE;
-    private static final int MAX_MOVES = 256;
-
-    static final class Move {
-
-        final String tokenHex;
-        final long token;
-        final double x;
-        final double y;
-        final double z;
-
-        Move(String tokenHex, long token, double x, double y, double z) {
-            this.tokenHex = tokenHex;
-            this.token = token;
-            this.x = x;
-            this.y = y;
-            this.z = z;
-        }
-    }
-
     static List<EntityRecord> parseSpawn(byte[] plain) {
         int start = ProtoScan.findMessageStart(plain);
         if (start < 0)
@@ -72,39 +52,6 @@ final class EntityParser {
         return out;
     }
 
-    static List<Move> parseMoves(byte[] plain) {
-        int start = ProtoScan.findMessageStart(plain);
-        if (start < 0)
-            return Collections.emptyList();
-        List<Move> moves = new ArrayList<>();
-        List<ProtoScan.Field> top = ProtoScan.scan(plain, start, plain.length);
-        for (int i = 0; i < top.size() && moves.size() < MAX_MOVES; i++) {
-            ProtoScan.Field outer = top.get(i);
-            if (outer.wire != ProtoScan.WIRE_LENGTH)
-                continue;
-            List<ProtoScan.Field> middle = ProtoScan.scan(plain, outer.valueStart, outer.valueEnd);
-            for (int j = 0; j < middle.size() && moves.size() < MAX_MOVES; j++) {
-                ProtoScan.Field inner = middle.get(j);
-                if (inner.wire != ProtoScan.WIRE_LENGTH)
-                    continue;
-                List<ProtoScan.Field> body = ProtoScan.scan(plain, inner.valueStart, inner.valueEnd);
-                if (body.size() < 3 || body.size() > 40)
-                    continue;
-                ProtoScan.Field tokenField = ProtoScan.first(body, 1, ProtoScan.WIRE_VARINT);
-                if (tokenField == null)
-                    continue;
-                ProtoScan.Field positionField = ProtoScan.first(body, 3, ProtoScan.WIRE_LENGTH);
-                if (positionField == null)
-                    continue;
-                double[] position = ProtoScan.strictPosition(plain, positionField.valueStart, positionField.valueEnd);
-                if (position == null)
-                    continue;
-                moves.add(new Move(Long.toHexString(tokenField.varint), tokenField.varint, position[0], position[1], position[2]));
-            }
-        }
-        return moves;
-    }
-
     static EntityRecord parseEntity(byte[] buf, int start, int end) {
         List<ProtoScan.Field> fields = ProtoScan.scan(buf, start, end);
         int containerStart = start;
@@ -121,20 +68,12 @@ final class EntityParser {
         ProtoScan.Field actorInfo = ProtoScan.first(fields, 1, ProtoScan.WIRE_LENGTH);
         ProtoScan.Field positionContainer = ProtoScan.firstChild(buf, actorInfo, 8);
         ProtoScan.Field coordinates = ProtoScan.firstChild(buf, positionContainer, 1);
-        long actorFromInfo = actorInfo == null ? ABSENT : ProtoScan.varintValue(buf, actorInfo.valueStart, actorInfo.valueEnd, 1, ABSENT);
-        long actorFromMessage = ProtoScan.varintValue(buf, containerStart, containerEnd, 1, ABSENT);
-        long actorId = actorFromInfo != ABSENT ? actorFromInfo : actorFromMessage != ABSENT ? actorFromMessage : 0L;
         long level = actorInfo == null ? 0L : ProtoScan.varintValue(buf, actorInfo.valueStart, actorInfo.valueEnd, 11, 0L);
         long token = actorInfo == null ? 0L : ProtoScan.varintValue(buf, actorInfo.valueStart, actorInfo.valueEnd, 2, 0L);
-        ProtoScan.Field glass = ProtoScan.firstChild(buf, data, 30);
-        long glassType = glass == null ? 0L : ProtoScan.varintValue(buf, glass.valueStart, glass.valueEnd, 1, 0L);
-        long glassValue = glass == null ? 0L : ProtoScan.varintValue(buf, glass.valueStart, glass.valueEnd, 2, 0L);
         long cfgId = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 1, 0L);
-        long refreshId = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 10, 0L);
-        long uniqueId = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 17, 0L);
         long height = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 11, 0L);
         long weight = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 12, 0L);
-        long mutation = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 14, 0L);
+        long variant = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 14, 0L);
         long voice = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 31, EntityRecord.NO_VOICE);
         double x = 0;
         double y = 0;
@@ -147,7 +86,7 @@ final class EntityParser {
                 z = position[2];
             }
         }
-        return new EntityRecord(actorId, token, cfgId, refreshId, uniqueId, level, height, weight, mutation, voice, glassType, glassValue, x, y, z);
+        return new EntityRecord(token, cfgId, level, height, weight, variant, voice, x, y, z);
     }
 
     static List<Long> parseDeparted(byte[] plain) {

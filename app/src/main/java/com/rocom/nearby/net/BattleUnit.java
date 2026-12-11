@@ -2,9 +2,7 @@ package com.rocom.nearby.net;
 
 final class BattleUnit {
 
-    final long gid;
-    final long speciesId;
-    final long confId;
+    final long baseConfId;
     final long level;
     final long height;
     final long weight;
@@ -16,10 +14,8 @@ final class BattleUnit {
     final long battleState;
     final long battleOrder;
 
-    BattleUnit(long gid, long speciesId, long confId, long level, long height, long weight, long voice, long nature, long variant, long bloodLine, long gender, long battleState, long battleOrder) {
-        this.gid = gid;
-        this.speciesId = speciesId;
-        this.confId = confId;
+    BattleUnit(long baseConfId, long level, long height, long weight, long voice, long nature, long variant, long bloodLine, long gender, long battleState, long battleOrder) {
+        this.baseConfId = baseConfId;
         this.level = level;
         this.height = height;
         this.weight = weight;
@@ -41,6 +37,6 @@ final class BattleUnit {
     }
 
     String key() {
-        return gid + ":" + speciesId + ":" + height + ":" + weight + ":" + voice;
+        return baseConfId + ":" + height + ":" + weight + ":" + voice;
     }
 }

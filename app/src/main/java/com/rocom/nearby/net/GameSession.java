@@ -60,7 +60,7 @@ final class GameSession {
             if (players.consume(opcode, plain))
                 listener.onPlayers(players.snapshot());
             long now = System.currentTimeMillis();
-            if (tracker.consume(opcode, plain, now))
+            if (tracker.consume(opcode, plain))
                 listener.onEntities(tracker.snapshot(now));
             return;
         }
@@ -76,29 +76,25 @@ final class GameSession {
                 selfX = position.x;
                 selfY = position.y;
                 tracker.setSelfPosition(position.x, position.y);
-                if (players.noteSelfMoves(EntityParser.parseMoves(plain), position.x, position.y))
-                    listener.onPlayers(players.snapshot());
                 notifyIfReady();
             }
+            return;
+        }
+        if (opcode == 349) {
+            GameProto.SceneChange change = GameProto.parseChangeScene(plain);
+            if (change != null)
+                applySceneChange(change.sceneId, change.position);
             return;
         }
         if (opcode == 348) {
             GameProto.Teleport teleport = GameProto.parseTeleport(plain);
-            if (teleport != null) {
-                sceneId = teleport.sceneId;
-                selfX = teleport.position.x;
-                selfY = teleport.position.y;
-                tracker.reset();
-                tracker.setSelfPosition(teleport.position.x, teleport.position.y);
-                players.reset();
-                listener.onPlayers(players.snapshot());
-                notifyIfReady();
-            }
+            if (teleport != null)
+                applySceneChange(teleport.sceneId, teleport.position);
             return;
         }
         if (opcode == 338) {
             int newScene = GameProto.parseEnterScene(plain);
-            if (newScene > 0 && newScene != sceneId) {
+            if (newScene != 0) {
                 sceneId = newScene;
                 tracker.reset();
                 players.reset();
@@ -109,8 +105,28 @@ final class GameSession {
         }
     }
 
+    private void applySceneChange(int newScene, GameProto.Position position) {
+        boolean changed = newScene != 0 && newScene != sceneId;
+        if (newScene != 0)
+            sceneId = newScene;
+        tracker.reset();
+        players.reset();
+        if (position != null) {
+            selfX = position.x;
+            selfY = position.y;
+            tracker.setSelfPosition(position.x, position.y);
+        } else if (changed) {
+            selfX = Double.NaN;
+            selfY = Double.NaN;
+        }
+        listener.onPlayers(players.snapshot());
+        if (changed)
+            listener.onSceneChanged(sceneId);
+        notifyIfReady();
+    }
+
     private void notifyIfReady() {
-        if (sceneId <= 0 || !Double.isFinite(selfX) || !Double.isFinite(selfY)) return;
+        if (sceneId == 0 || !Double.isFinite(selfX) || !Double.isFinite(selfY)) return;
         listener.onMapPosition(sceneId, selfX, selfY);
     }
 }

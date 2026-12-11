@@ -39,7 +39,7 @@ public final class MapPaint {
 
     @Nullable
     public static MapPaint get(int sceneId) {
-        if (sceneId <= 0)
+        if (sceneId == 0)
             return null;
         MapPaint existing = PAINTS.get(sceneId);
         if (existing != null)

@@ -107,7 +107,7 @@ public final class NearbyRuntime {
     }
 
     public static void publishScene(int sceneId) {
-        if (sceneId <= 0) {
+        if (sceneId == 0) {
             Snapshot previous = current;
             publish(new Snapshot(previous.sceneId, previous.hasPosition, previous.selfX, previous.selfY, previous.entities, NO_PLAYERS));
             return;

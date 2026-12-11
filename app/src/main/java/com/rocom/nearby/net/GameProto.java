@@ -1,9 +1,7 @@
 package com.rocom.nearby.net;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 final class GameProto {
 
@@ -26,6 +24,17 @@ final class GameProto {
         final Position position;
 
         Teleport(int sceneId, Position position) {
+            this.sceneId = sceneId;
+            this.position = position;
+        }
+    }
+
+    static final class SceneChange {
+
+        final int sceneId;
+        final Position position;
+
+        SceneChange(int sceneId, Position position) {
             this.sceneId = sceneId;
             this.position = position;
         }
@@ -57,72 +66,57 @@ final class GameProto {
         }
     }
 
-    private static final class FoundPosition {
-
-        final Position position;
-        final int pathLength;
-
-        FoundPosition(Position position, int pathLength) {
-            this.position = position;
-            this.pathLength = pathLength;
-        }
-    }
-
     static Position parseSelfMove(byte[] plaintext) {
-        if (plaintext == null || plaintext.length < 16)
+        if (plaintext == null || plaintext.length <= 16)
             return null;
-        int limit = Math.min(24, plaintext.length - 4);
-        Position best = null;
-        int bestScore = Integer.MIN_VALUE;
-        for (int start = 8; start <= limit; start++) {
-            Scan scan = scan(plaintext, start, plaintext.length, 20000);
-            if (scan.fields.size() < 3)
-                continue;
-            FoundPosition found = findPosition(plaintext, start, 1);
-            if (found == null)
-                continue;
-            int score = 100 * scan.consumed - found.pathLength;
-            if (score > bestScore) {
-                bestScore = score;
-                best = found.position;
-            }
-        }
-        return best;
+        List<ProtoScan.Field> root = ProtoScan.scan(plaintext, 14, plaintext.length);
+        ProtoScan.Field field = ProtoScan.first(root, 2, ProtoScan.WIRE_LENGTH);
+        if (field == null)
+            return null;
+        double[] position = ProtoScan.strictPosition(plaintext, field.valueStart, field.valueEnd);
+        return position == null ? null : new Position(position[0], position[1], position[2]);
     }
 
     static Teleport parseTeleport(byte[] plaintext) {
         if (plaintext == null || plaintext.length < 14)
             return null;
-        int base = 10;
-        Teleport best = null;
-        int bestScore = Integer.MIN_VALUE;
-        for (int extra = 0; extra <= 16 && base + extra < plaintext.length; extra++) {
-            Scan scan = scan(plaintext, base + extra, plaintext.length, 300);
-            if (scan.fields.isEmpty())
-                continue;
-            Map<Integer, Long> values = new HashMap<>();
-            Field positionField = null;
-            int presentFields = 0;
-            for (Field field : scan.fields) {
-                presentFields++;
-                if (field.wireType == 0)
-                    values.put(field.number, field.value);
-                else if (field.wireType == 2 && field.number == 14)
-                    positionField = field;
-            }
-            Long sceneValue = values.get(12);
-            if (sceneValue == null || sceneValue < 10000 || sceneValue > 9999999)
-                continue;
-            Position position = positionField != null ? parseTeleportPosition(positionField.bytes) : null;
-            if (position == null)
-                continue;
-            int score = presentFields + 20;
-            if (score > bestScore) {
-                bestScore = score;
-                best = new Teleport(sceneValue.intValue(), position);
-            }
+        Scan scan = scan(plaintext, 10, plaintext.length, 400);
+        if (scan.fields.isEmpty())
+            return null;
+        Long sceneValue = null;
+        byte[] positionBytes = null;
+        for (Field field : scan.fields) {
+            if (field.wireType == 0) {
+                if (field.number == 12)
+                    sceneValue = field.value;
+            } else if (field.wireType == 2 && field.number == 14)
+                positionBytes = field.bytes;
         }
-        return best;
+        if (sceneValue == null || sceneValue == 0L)
+            return null;
+        Position position = positionBytes == null ? null : parseTeleportPosition(positionBytes);
+        return new Teleport(sceneValue.intValue(), position);
+    }
+
+    static SceneChange parseChangeScene(byte[] plaintext) {
+        if (plaintext == null || plaintext.length < 14)
+            return null;
+        Scan scan = scan(plaintext, 10, plaintext.length, 400);
+        if (scan.fields.isEmpty())
+            return null;
+        Long sceneValue = null;
+        byte[] positionBytes = null;
+        for (Field field : scan.fields) {
+            if (field.wireType == 0) {
+                if (field.number == 12)
+                    sceneValue = field.value;
+            } else if (field.wireType == 2 && field.number == 14)
+                positionBytes = field.bytes;
+        }
+        if (sceneValue == null || sceneValue == 0L)
+            return null;
+        Position position = positionBytes == null ? null : parseTeleportPosition(positionBytes);
+        return new SceneChange(sceneValue.intValue(), position);
     }
 
     static int parseEnterScene(byte[] plaintext) {
@@ -145,7 +139,7 @@ final class GameProto {
                 else if (field.number == 2)
                     hasCfg = true;
             }
-            if (sceneId < 10000 || sceneId > 9999999)
+            if (sceneId == 0)
                 continue;
             int score = scan.fields.size() + (hasCfg ? 20 : 0);
             if (score > bestScore) {
@@ -156,48 +150,25 @@ final class GameProto {
         return bestScene;
     }
 
-    private static FoundPosition findPosition(byte[] data, int offset, int depth) {
-        Scan scan = scan(data, offset, data.length, 20000);
-        for (Field field : scan.fields) {
-            if (field.wireType != 2)
-                continue;
-            Position direct = parseCoordinate(field.bytes, 100000, true);
-            if (direct != null)
-                return new FoundPosition(direct, 1);
-        }
-        if (depth >= 2)
-            return null;
-        for (Field field : scan.fields) {
-            if (field.wireType != 2)
-                continue;
-            FoundPosition nested = findPosition(field.bytes, 0, depth + 1);
-            if (nested != null)
-                return new FoundPosition(nested.position, nested.pathLength + 1);
-        }
-        return null;
-    }
-
     private static Position parseTeleportPosition(byte[] data) {
         if (data == null || data.length == 0)
             return null;
         Scan scan = scan(data, 0, data.length, 300);
         for (Field field : scan.fields) {
             if (field.wireType == 2 && field.number == 1) {
-                Position position = parseCoordinate(field.bytes, 1000, false);
+                Position position = parseCoordinate(field.bytes);
                 if (position != null)
                     return position;
             }
         }
-        return parseCoordinate(data, 1000, false);
+        return parseCoordinate(data);
     }
 
-    private static Position parseCoordinate(byte[] data, int minAbs, boolean exactLength) {
+    private static Position parseCoordinate(byte[] data) {
         if (data == null || data.length < 2)
             return null;
         Scan scan = scan(data, 0, data.length, 20000);
         if (scan.fields.isEmpty())
-            return null;
-        if (exactLength && scan.consumed != data.length)
             return null;
         Long x = null;
         Long y = null;
@@ -216,7 +187,7 @@ final class GameProto {
             return null;
         double dx = signed(x);
         double dy = signed(y);
-        if (Math.abs(dx) < minAbs || Math.abs(dx) > 2000000 || Math.abs(dy) < minAbs || Math.abs(dy) > 2000000)
+        if (dx == 0 && dy == 0)
             return null;
         return new Position(dx, dy, signed(z));
     }

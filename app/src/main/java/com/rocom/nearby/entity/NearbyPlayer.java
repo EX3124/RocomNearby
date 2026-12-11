@@ -4,7 +4,6 @@ import androidx.annotation.Nullable;
 
 public final class NearbyPlayer {
 
-    public static final long GENDER_UNKNOWN = 0L;
     public static final long GENDER_MALE = 1L;
     public static final long GENDER_FEMALE = 2L;
     public final long uid;

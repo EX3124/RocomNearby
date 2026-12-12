@@ -1,6 +1,7 @@
 package com.rocom.nearby.net;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 final class GameProto {
@@ -40,6 +41,17 @@ final class GameProto {
         }
     }
 
+    static final class Partner {
+
+        final long uid;
+        final Position position;
+
+        Partner(long uid, Position position) {
+            this.uid = uid;
+            this.position = position;
+        }
+    }
+
     private static final class Field {
 
         final int number;
@@ -75,6 +87,22 @@ final class GameProto {
             return null;
         double[] position = ProtoScan.strictPosition(plaintext, field.valueStart, field.valueEnd);
         return position == null ? null : new Position(position[0], position[1], position[2]);
+    }
+
+    static long parseSelfUid(byte[] plaintext) {
+        if (plaintext == null || plaintext.length < 16)
+            return 0L;
+        Scan scan = scan(plaintext, 10, plaintext.length, 400);
+        for (Field field : scan.fields) {
+            if (field.number != 2 || field.wireType != 2 || field.bytes == null)
+                continue;
+            Scan body = scan(field.bytes, 0, field.bytes.length, 400);
+            for (Field child : body.fields) {
+                if (child.number == 1 && child.wireType == 0 && child.value > 0L)
+                    return child.value;
+            }
+        }
+        return 0L;
     }
 
     static Teleport parseTeleport(byte[] plaintext) {
@@ -148,6 +176,29 @@ final class GameProto {
             }
         }
         return bestScene;
+    }
+
+    static List<Partner> parsePairSync(byte[] plaintext) {
+        List<Partner> partners = new ArrayList<>();
+        if (plaintext == null || plaintext.length <= 16)
+            return partners;
+        for (ProtoScan.Field entry : ProtoScan.scan(plaintext, 10, plaintext.length)) {
+            if (entry.number != 1 || entry.wire != ProtoScan.WIRE_LENGTH)
+                continue;
+            byte[] body = Arrays.copyOfRange(plaintext, entry.valueStart, entry.valueEnd);
+            long uid = ProtoScan.varintValue(body, 0, body.length, 1, 0L);
+            if (uid <= 0L)
+                continue;
+            ProtoScan.Field field = ProtoScan.first(ProtoScan.scan(body, 0, body.length), 3, ProtoScan.WIRE_LENGTH);
+            if (field == null)
+                continue;
+            byte[] container = Arrays.copyOfRange(body, field.valueStart, field.valueEnd);
+            Position position = parseTeleportPosition(container);
+            if (position == null || !ProtoScan.isWorldCoordinate(position.x) || !ProtoScan.isWorldCoordinate(position.y))
+                continue;
+            partners.add(new Partner(uid, position));
+        }
+        return partners;
     }
 
     private static Position parseTeleportPosition(byte[] data) {

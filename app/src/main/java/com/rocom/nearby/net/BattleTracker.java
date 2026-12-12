@@ -51,7 +51,7 @@ final class BattleTracker {
         return contains(UNIT_OPCODES, opcode);
     }
 
-    boolean consume(int opcode, byte[] plain, long now) {
+    boolean consume(int opcode, byte[] plain) {
         if (contains(UNIT_OPCODES, opcode)) {
             BattleParser.EnemyGroup group = BattleParser.parseEnemyGroup(plain, enemyTeams);
             if (group != null) {
@@ -59,14 +59,14 @@ final class BattleTracker {
                     enemyTeams.clear();
                     enemyTeams.addAll(group.teams);
                 }
-                return accept(group, now);
+                return accept(group);
             }
             if (!enemyTeams.isEmpty())
                 return false;
             List<BattleUnit> units = BattleParser.parse(plain);
             if (units.isEmpty())
                 return false;
-            return acceptSingle(units.get(units.size() - 1), now);
+            return acceptSingle(units.get(units.size() - 1));
         }
         if (contains(END_OPCODES, opcode))
             return end();
@@ -77,14 +77,14 @@ final class BattleTracker {
         return enemies;
     }
 
-    private boolean accept(BattleParser.EnemyGroup group, long now) {
+    private boolean accept(BattleParser.EnemyGroup group) {
         List<BattleUnit> next = order(group.units);
         boolean changed = !keys(enemies).equals(keys(next)) || !signatures(enemies).equals(signatures(next));
         enemies = next;
         return changed;
     }
 
-    private boolean acceptSingle(BattleUnit unit, long now) {
+    private boolean acceptSingle(BattleUnit unit) {
         boolean changed = enemies.size() != 1 || !enemies.get(0).key().equals(unit.key()) || enemies.get(0).bloodLine != unit.bloodLine || enemies.get(0).variant != unit.variant || enemies.get(0).gender != unit.gender || enemies.get(0).battleState != unit.battleState || enemies.get(0).battleOrder != unit.battleOrder;
         List<BattleUnit> next = new ArrayList<>(1);
         next.add(unit);

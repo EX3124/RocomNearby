@@ -102,8 +102,8 @@ final class NearbyTracker {
         return nearbyList.remove(token) != null;
     }
 
-    boolean consumeBattle(int opcode, byte[] plain, long now) {
-        boolean changed = battle.consume(opcode, plain, now);
+    boolean consumeBattle(int opcode, byte[] plain) {
+        boolean changed = battle.consume(opcode, plain);
         if (BattleTracker.carriesUnits(opcode)) {
             long token = BattleParser.parseSnapshotToken(plain);
             if (token != 0L && token != battleEntityToken) {

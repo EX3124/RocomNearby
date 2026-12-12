@@ -123,6 +123,17 @@ final class NearbyPlayerTracker {
         return changed;
     }
 
+    boolean setPosition(long uid, double x, double y, double z) {
+        Entry entry = players.get(uid);
+        if (entry == null)
+            return false;
+        entry.hasPosition = true;
+        entry.x = x;
+        entry.y = y;
+        entry.z = z;
+        return true;
+    }
+
     private boolean applyMotion(PlayerParser.Motion motion) {
         for (Entry entry : players.values()) {
             if (entry.token != motion.token)

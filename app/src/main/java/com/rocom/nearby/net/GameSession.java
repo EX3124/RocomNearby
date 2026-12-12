@@ -23,6 +23,7 @@ final class GameSession {
     private int sceneId;
     private double selfX = Double.NaN;
     private double selfY = Double.NaN;
+    private long selfUid;
 
     GameSession(Listener listener) {
         this.listener = listener;
@@ -59,14 +60,12 @@ final class GameSession {
         if (opcode == 330 || opcode == 1043 || opcode == 1044) {
             if (players.consume(opcode, plain))
                 listener.onPlayers(players.snapshot());
-            long now = System.currentTimeMillis();
             if (tracker.consume(opcode, plain))
                 listener.onEntities(tracker.snapshot());
             return;
         }
         if (BattleTracker.handles(opcode)) {
-            long now = System.currentTimeMillis();
-            if (tracker.consumeBattle(opcode, plain, now))
+            if (tracker.consumeBattle(opcode, plain))
                 listener.onEntities(tracker.snapshot());
             return;
         }
@@ -78,6 +77,15 @@ final class GameSession {
                 tracker.setSelfPosition(position.x, position.y);
                 notifyIfReady();
             }
+            return;
+        }
+        if (opcode == 5494) {
+            if (selfUid == 0L)
+                selfUid = GameProto.parseSelfUid(plain);
+            return;
+        }
+        if (opcode == 742) {
+            applyPairSync(plain);
             return;
         }
         if (opcode == 349) {
@@ -103,6 +111,25 @@ final class GameSession {
                 listener.onSceneChanged(sceneId);
             }
         }
+    }
+
+    private void applyPairSync(byte[] plain) {
+        List<GameProto.Partner> partners = GameProto.parsePairSync(plain);
+        boolean changed = false;
+        for (int i = 0; i < partners.size(); i++) {
+            GameProto.Partner partner = partners.get(i);
+            if (selfUid != 0L && partner.uid == selfUid) {
+                selfX = partner.position.x;
+                selfY = partner.position.y;
+                tracker.setSelfPosition(selfX, selfY);
+                continue;
+            }
+            if (players.setPosition(partner.uid, partner.position.x, partner.position.y, partner.position.z))
+                changed = true;
+        }
+        if (changed)
+            listener.onPlayers(players.snapshot());
+        notifyIfReady();
     }
 
     private void applySceneChange(int newScene, GameProto.Position position) {

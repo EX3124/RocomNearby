@@ -33,14 +33,16 @@ final class BadgePalette {
 
     static Drawable badgeTint(Context context, Badge badge) {
         switch (badge.kind) {
-            case COLORFUL:
-                return SpecialBadgeDrawable.colorful(context);
-            case SHINY:
-                return SpecialBadgeDrawable.shiny(context);
-            case STRANGE:
-                return SpecialBadgeDrawable.strange(context);
-            case POLLUTION:
-                return badgeTinted(context, R.color.badge_pollution);
+            case PRISMATIC:
+                return SpecialBadgeDrawable.prismatic(context);
+            case CHROMATIC:
+                return SpecialBadgeDrawable.chromatic(context);
+            case CHROMATIC_PRISMATIC:
+                return SpecialBadgeDrawable.chromaticPrismatic(context);
+            case EXOTIC:
+                return SpecialBadgeDrawable.exotic(context);
+            case CORRUPTED:
+                return badgeTinted(context, R.color.badge_corrupted);
             case BLOODLINE: {
                 int index = badge.value - Badge.BLOODLINE_MIN;
                 if (index < 0 || index >= BLOODLINE_COLORS.length)

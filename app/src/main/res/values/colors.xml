@@ -40,11 +40,11 @@
     <color name="badge_mech">#FF24B9A3</color>
     <color name="badge_stellar">#FF9CA9FF</color>
     <color name="badge_alpha">#FFC44153</color>
-    <color name="badge_pollution">#FFFF37A2</color>
+    <color name="badge_corrupted">#FFFF37A2</color>
     <color name="map_player">#BF2196F3</color>
     <color name="map_normal">#FFFFFFFF</color>
     <color name="map_special">#FFFFF496</color>
-    <color name="map_pollution">@color/badge_pollution</color>
+    <color name="map_corrupted">@color/badge_corrupted</color>
     <color name="map_glow">#1A000000</color>
     <color name="male">#FF58A9FE</color>
     <color name="female">#FFB03B3A</color>

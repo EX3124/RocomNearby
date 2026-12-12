@@ -56,10 +56,11 @@
     <string name="dialog_cancel">Cancel</string>
 
     <string name="badge_nature_format" translatable="false">%1$s (%2$s)</string>
-    <string name="badge_colorful">Prismatic</string>
-    <string name="badge_shiny">Chromatic</string>
-    <string name="badge_pollution">Corrupted</string>
-    <string name="badge_strange">Exotic</string>
+    <string name="badge_prismatic">Prismatic</string>
+    <string name="badge_chromatic">Chromatic</string>
+    <string name="badge_chromatic_prismatic">Chromatic Prismatic</string>
+    <string name="badge_corrupted">Nightmare Corrupted</string>
+    <string name="badge_exotic">Exotic</string>
     <string name="badge_big">Big One</string>
     <string name="badge_small">Teeny</string>
     <string name="badge_high">Melodious</string>

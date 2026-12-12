@@ -50,10 +50,11 @@
     <string name="dialog_install">去安装</string>
     <string name="dialog_cancel">取消</string>
 
-    <string name="badge_colorful">炫彩</string>
-    <string name="badge_shiny">异色</string>
-    <string name="badge_pollution">污染</string>
-    <string name="badge_strange">奇异</string>
+    <string name="badge_prismatic">炫彩</string>
+    <string name="badge_chromatic">异色</string>
+    <string name="badge_chromatic_prismatic">异色炫彩</string>
+    <string name="badge_corrupted">污染</string>
+    <string name="badge_exotic">奇异</string>
     <string name="badge_big">大块头</string>
     <string name="badge_small">小不点</string>
     <string name="badge_high">婉转声</string>

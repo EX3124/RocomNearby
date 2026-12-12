@@ -363,7 +363,9 @@ public final class NearbyListView extends LinearLayout {
     public static final int BATTLE_FIGHTING_STORY = 4196613;
     public static final int BATTLE_FIGHTING_DRAGON = 4204549;
     public static final int BATTLE_FIGHTING_DRAGON_2 = 4204581;
+    public static final int BATTLE_FIGHTING_BAN_SWAP = 4262181;
     public static final int BATTLE_SUBSTITUTE = 4204801;
+    public static final int BATTLE_SUBSTITUTE_BOSS = 4196385;
     public static final int BATTLE_SUBSTITUTE_STORY = 4196609;
     public static final int BATTLE_DIZZINESS = 6228257;
     public static final int BATTLE_WAITING_SWAP = 4204545;
@@ -385,8 +387,10 @@ public final class NearbyListView extends LinearLayout {
             case BATTLE_FIGHTING_STORY:
             case BATTLE_FIGHTING_DRAGON:
             case BATTLE_FIGHTING_DRAGON_2:
+            case BATTLE_FIGHTING_BAN_SWAP:
                 return getResources().getString(R.string.fight_fighting);
             case BATTLE_SUBSTITUTE:
+            case BATTLE_SUBSTITUTE_BOSS:
             case BATTLE_SUBSTITUTE_STORY:
                 if (entity.fightReverted)
                     return getResources().getString(R.string.fight_leave);
@@ -582,14 +586,16 @@ public final class NearbyListView extends LinearLayout {
                     return natureLabel(badge.value, natureExpanded);
                 case BLOODLINE:
                     return bloodlineLabel(badge.value);
-                case COLORFUL:
-                    return getContext().getString(R.string.badge_colorful);
-                case SHINY:
-                    return getContext().getString(R.string.badge_shiny);
-                case POLLUTION:
-                    return getContext().getString(R.string.badge_pollution);
-                case STRANGE:
-                    return getContext().getString(R.string.badge_strange);
+                case PRISMATIC:
+                    return getContext().getString(R.string.badge_prismatic);
+                case CHROMATIC:
+                    return getContext().getString(R.string.badge_chromatic);
+                case CHROMATIC_PRISMATIC:
+                    return getContext().getString(R.string.badge_chromatic_prismatic);
+                case CORRUPTED:
+                    return getContext().getString(R.string.badge_corrupted);
+                case EXOTIC:
+                    return getContext().getString(R.string.badge_exotic);
                 case BIG:
                     return getContext().getString(R.string.badge_big);
                 case SMALL:

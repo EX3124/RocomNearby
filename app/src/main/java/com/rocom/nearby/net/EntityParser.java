@@ -74,7 +74,7 @@ final class EntityParser {
         long height = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 11, 0L);
         long weight = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 12, 0L);
         long variant = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 14, 0L);
-        long voice = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 31, EntityRecord.NO_VOICE);
+        long voice = ProtoScan.varintValue(buf, data.valueStart, data.valueEnd, 31, 0L);
         double x = 0;
         double y = 0;
         double z = 0;

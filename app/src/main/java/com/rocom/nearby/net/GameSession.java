@@ -61,13 +61,13 @@ final class GameSession {
                 listener.onPlayers(players.snapshot());
             long now = System.currentTimeMillis();
             if (tracker.consume(opcode, plain))
-                listener.onEntities(tracker.snapshot(now));
+                listener.onEntities(tracker.snapshot());
             return;
         }
         if (BattleTracker.handles(opcode)) {
             long now = System.currentTimeMillis();
             if (tracker.consumeBattle(opcode, plain, now))
-                listener.onEntities(tracker.snapshot(now));
+                listener.onEntities(tracker.snapshot());
             return;
         }
         if ("c2s".equals(direction) && opcode == 307) {

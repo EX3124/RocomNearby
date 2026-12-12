@@ -2,7 +2,6 @@ package com.rocom.nearby.net;
 
 final class EntityRecord {
 
-    static final long NO_VOICE = Long.MIN_VALUE;
     final long token;
     final long cfgId;
     final long level;
@@ -33,9 +32,5 @@ final class EntityRecord {
 
     double weightKg() {
         return weight / 1000.0;
-    }
-
-    boolean hasVoice() {
-        return voice != NO_VOICE;
     }
 }

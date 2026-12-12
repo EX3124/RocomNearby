@@ -94,10 +94,10 @@ public final class NearbyAlertNotification {
     private static int alertLabel(@Nullable Badge badge) {
         if (badge == null)
             return 0;
-        if (badge.kind == Badge.Kind.COLORFUL)
-            return R.string.badge_colorful;
-        if (badge.kind == Badge.Kind.SHINY)
-            return R.string.badge_shiny;
+        if (badge.kind == Badge.Kind.PRISMATIC)
+            return R.string.badge_prismatic;
+        if (badge.kind == Badge.Kind.CHROMATIC)
+            return R.string.badge_chromatic;
         return 0;
     }
 
@@ -126,8 +126,7 @@ public final class NearbyAlertNotification {
         PendingIntent pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setContentTitle(context.getString(R.string.notification_title))
-                .setContentText(context.getString(R.string.notification_message,
-                        context.getString(labelRes)))
+                .setContentText(context.getString(R.string.notification_message, context.getString(labelRes)))
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)

@@ -14,7 +14,6 @@ import java.util.Set;
 
 final class BattleTracker {
 
-    static final long STALE_MS = 120000L;
     private static final int[] UNIT_OPCODES = {4886, 4890};
     private static final int[] END_OPCODES = {4908, 4922};
     private static final int[] ACTIVITY_OPCODES = {579, 4900, 4898, 4876, 4870, 4884};
@@ -24,7 +23,6 @@ final class BattleTracker {
     private static final int RANK_REVERTED = 3;
     private List<BattleUnit> enemies = Collections.emptyList();
     private final Set<Long> enemyTeams = new LinkedHashSet<>();
-    private long updatedAt;
     private final Set<String> foughtKeys = new HashSet<>();
     private final Map<String, Long> leftAt = new HashMap<>();
     private long leftCount;
@@ -40,7 +38,6 @@ final class BattleTracker {
     private void clearFrame() {
         enemies = Collections.emptyList();
         enemyTeams.clear();
-        updatedAt = 0L;
         foughtKeys.clear();
         leftAt.clear();
         leftCount = 0L;
@@ -73,14 +70,7 @@ final class BattleTracker {
         }
         if (contains(END_OPCODES, opcode))
             return end();
-        if (contains(ACTIVITY_OPCODES, opcode))
-            touch(now);
         return false;
-    }
-
-    void expireIfStale(long now) {
-        if (!enemies.isEmpty() && now - updatedAt > STALE_MS)
-            reset();
     }
 
     List<BattleUnit> enemies() {
@@ -91,7 +81,6 @@ final class BattleTracker {
         List<BattleUnit> next = order(group.units);
         boolean changed = !keys(enemies).equals(keys(next)) || !signatures(enemies).equals(signatures(next));
         enemies = next;
-        updatedAt = now;
         return changed;
     }
 
@@ -100,7 +89,6 @@ final class BattleTracker {
         List<BattleUnit> next = new ArrayList<>(1);
         next.add(unit);
         enemies = next;
-        updatedAt = now;
         return changed;
     }
 
@@ -146,11 +134,11 @@ final class BattleTracker {
     }
 
     private static boolean isOnField(long state) {
-        return state == NearbyListView.BATTLE_FIGHTING_MULTI || state == NearbyListView.BATTLE_FIGHTING || state == NearbyListView.BATTLE_FIGHTING_STORY || state == NearbyListView.BATTLE_FIGHTING_TIMED || state == NearbyListView.BATTLE_FIGHTING_BOSS || state == NearbyListView.BATTLE_DIZZINESS || state == NearbyListView.BATTLE_FIGHTING_DRAGON || state == NearbyListView.BATTLE_FIGHTING_DRAGON_2;
+        return state == NearbyListView.BATTLE_FIGHTING_MULTI || state == NearbyListView.BATTLE_FIGHTING || state == NearbyListView.BATTLE_FIGHTING_STORY || state == NearbyListView.BATTLE_FIGHTING_TIMED || state == NearbyListView.BATTLE_FIGHTING_BOSS || state == NearbyListView.BATTLE_DIZZINESS || state == NearbyListView.BATTLE_FIGHTING_DRAGON || state == NearbyListView.BATTLE_FIGHTING_DRAGON_2 || state == NearbyListView.BATTLE_FIGHTING_BAN_SWAP;
     }
 
     private static boolean isSubstitute(long state) {
-        return state == NearbyListView.BATTLE_SUBSTITUTE || state == NearbyListView.BATTLE_SUBSTITUTE_STORY || state == NearbyListView.BATTLE_CATCH;
+        return state == NearbyListView.BATTLE_SUBSTITUTE || state == NearbyListView.BATTLE_SUBSTITUTE_BOSS || state == NearbyListView.BATTLE_SUBSTITUTE_STORY || state == NearbyListView.BATTLE_CATCH;
     }
 
     private void trackSlots(List<BattleUnit> units) {
@@ -217,12 +205,6 @@ final class BattleTracker {
             return false;
         clearFrame();
         return true;
-    }
-
-    private void touch(long now) {
-        if (enemies.isEmpty())
-            return;
-        updatedAt = now;
     }
 
     private static boolean contains(int[] table, int value) {

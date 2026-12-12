@@ -12,11 +12,12 @@ import java.util.Map;
 
 final class NearbyTracker {
 
-    private static final long BLOODLINE_STRANGE = 24L;
-    private static final long VARIANT_SHINY = 1L;
-    private static final long VARIANT_WILD_POLLUTION = 4L;
-    private static final long VARIANT_COLORFUL = 8L;
-    private static final long VARIANT_DRAGON_POLLUTION = 32L;
+    private static final long BLOODLINE_EXOTIC = 24L;
+    private static final long VARIANT_CHROMATIC = 1L;
+    private static final long VARIANT_WILD_CORRUPTED = 4L;
+    private static final long VARIANT_PRISMATIC = 8L;
+    private static final long VARIANT_CHROMATIC_PRISMATIC = 9L;
+    private static final long VARIANT_DRAGON_CORRUPTED = 32L;
 
     private static final class Entry {
 
@@ -69,8 +70,7 @@ final class NearbyTracker {
         return false;
     }
 
-    List<NearbyEntity> snapshot(long now) {
-        battle.expireIfStale(now);
+    List<NearbyEntity> snapshot() {
         List<BattleUnit> enemies = battle.enemies();
         BattleUnit enemy = enemies.isEmpty() ? null : enemies.get(0);
         if (enemy == null)
@@ -122,14 +122,16 @@ final class NearbyTracker {
     private List<Badge> battleBadges(BattleUnit unit) {
         List<Badge> out = new ArrayList<>(6);
         addBadge(out, Badge.nature(unit.nature));
-        if (unit.variant == VARIANT_WILD_POLLUTION || unit.variant == VARIANT_DRAGON_POLLUTION)
-            addBadge(out, Badge.of(Badge.Kind.POLLUTION));
-        if (unit.bloodLine == BLOODLINE_STRANGE)
-            addBadge(out, Badge.of(Badge.Kind.STRANGE));
-        if (unit.variant == VARIANT_SHINY)
-            addBadge(out, Badge.of(Badge.Kind.SHINY));
-        if (unit.variant == VARIANT_COLORFUL)
-            addBadge(out, Badge.of(Badge.Kind.COLORFUL));
+        if (unit.variant == VARIANT_WILD_CORRUPTED || unit.variant == VARIANT_DRAGON_CORRUPTED)
+            addBadge(out, Badge.of(Badge.Kind.CORRUPTED));
+        if (unit.bloodLine == BLOODLINE_EXOTIC)
+            addBadge(out, Badge.of(Badge.Kind.EXOTIC));
+        if (unit.variant == VARIANT_CHROMATIC)
+            addBadge(out, Badge.of(Badge.Kind.CHROMATIC));
+        if (unit.variant == VARIANT_PRISMATIC)
+            addBadge(out, Badge.of(Badge.Kind.PRISMATIC));
+        if (unit.variant == VARIANT_CHROMATIC_PRISMATIC)
+            addBadge(out, Badge.of(Badge.Kind.CHROMATIC_PRISMATIC));
         addBadge(out, Badge.bloodline(unit.bloodLine));
         addSizeBadge(out, ArrayParse.baseConfIdToWeightPercentile(unit.baseConfId, unit.weight));
         addVoiceBadge(out, unit.voice);
@@ -162,24 +164,21 @@ final class NearbyTracker {
 
     private NearbyEntity toEntity(EntityRecord record) {
         String name = ArrayParse.cfgIdToName(record.cfgId);
-        return new NearbyEntity(name, (int) record.level, badges(record), record.heightMeters(), record.weightKg(), record.hasVoice() ? record.voice : NearbyEntity.UNKNOWN, ArrayParse.cfgIdToHeightPercentile(record.cfgId, record.height), ArrayParse.cfgIdToWeightPercentile(record.cfgId, record.weight), record.x, record.y, false, 0L, 0L, 0L, false);
+        return new NearbyEntity(name, (int) record.level, badges(record), record.heightMeters(), record.weightKg(), record.voice, ArrayParse.cfgIdToHeightPercentile(record.cfgId, record.height), ArrayParse.cfgIdToWeightPercentile(record.cfgId, record.weight), record.x, record.y, false, 0L, 0L, 0L, false);
     }
 
     static List<Badge> badges(EntityRecord record) {
-        List<Badge> out = mutationBadges(record.variant);
-        addSizeBadge(out, ArrayParse.cfgIdToWeightPercentile(record.cfgId, record.weight));
-        addVoiceBadge(out, record.hasVoice() ? record.voice : 0L);
-        return out;
-    }
-
-    private static List<Badge> mutationBadges(long variant) {
         List<Badge> out = new ArrayList<>(3);
-        if (variant == VARIANT_COLORFUL)
-            out.add(Badge.of(Badge.Kind.COLORFUL));
-        if (variant == VARIANT_SHINY)
-            out.add(Badge.of(Badge.Kind.SHINY));
-        if (variant == VARIANT_WILD_POLLUTION)
-            out.add(Badge.of(Badge.Kind.POLLUTION));
+        if (record.variant == VARIANT_PRISMATIC)
+            addBadge(out, Badge.of(Badge.Kind.PRISMATIC));
+        if (record.variant == VARIANT_CHROMATIC)
+            addBadge(out, Badge.of(Badge.Kind.CHROMATIC));
+        if (record.variant == VARIANT_WILD_CORRUPTED)
+            addBadge(out, Badge.of(Badge.Kind.CORRUPTED));
+        if (record.variant == VARIANT_CHROMATIC_PRISMATIC)
+            addBadge(out, Badge.of(Badge.Kind.CHROMATIC_PRISMATIC));
+        addSizeBadge(out, ArrayParse.cfgIdToWeightPercentile(record.cfgId, record.weight));
+        addVoiceBadge(out, record.voice);
         return out;
     }
 

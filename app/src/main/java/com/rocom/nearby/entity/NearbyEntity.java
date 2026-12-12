@@ -8,7 +8,6 @@ import java.util.List;
 
 public final class NearbyEntity {
 
-    public static final double UNKNOWN = Double.NaN;
     public static final double WEIGHT_PERCENTILE_BIG = 98.0;
     public static final double WEIGHT_PERCENTILE_SMALL = 2.0;
     public static final long VOICE_HIGH = 96L;

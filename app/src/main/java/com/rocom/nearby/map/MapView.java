@@ -93,7 +93,7 @@ public class MapView extends View {
     private String trackedPlayerKey;
     private int entityNormalColor;
     private int entitySpecialColor;
-    private int entityPollutionColor;
+    private int entityCorruptedColor;
     private boolean paintVisible;
     private boolean following = true;
     @Nullable
@@ -150,7 +150,7 @@ public class MapView extends View {
         entityFillPaint.setStyle(Paint.Style.FILL);
         entityNormalColor = context.getColor(R.color.map_normal);
         entitySpecialColor = context.getColor(R.color.map_special);
-        entityPollutionColor = context.getColor(R.color.map_pollution);
+        entityCorruptedColor = context.getColor(R.color.map_corrupted);
         glowPaint.setStyle(Paint.Style.FILL);
         glowPaint.setColor(context.getColor(R.color.map_glow));
         setOutlineProvider(new ViewOutlineProvider() {
@@ -807,8 +807,8 @@ public class MapView extends View {
     }
 
     private int entityColor(NearbyEntity entity) {
-        if (entity.hasBadge(Badge.Kind.POLLUTION))
-            return entityPollutionColor;
+        if (entity.hasBadge(Badge.Kind.CORRUPTED))
+            return entityCorruptedColor;
         if (!entity.badges.isEmpty())
             return entitySpecialColor;
         return entityNormalColor;

@@ -115,8 +115,9 @@ final class NearbyTracker {
     }
 
     private NearbyEntity toBattleEntity(BattleUnit unit) {
-        String name = ArrayParse.baseConfIdToName(unit.baseConfId);
-        return new NearbyEntity(name, (int) unit.level, battleBadges(unit), unit.heightMeters(), unit.weightKg(), unit.voice, ArrayParse.baseConfIdToHeightPercentile(unit.baseConfId, unit.height), ArrayParse.baseConfIdToWeightPercentile(unit.baseConfId, unit.weight), Double.NaN, Double.NaN, true, unit.gender, unit.battleState, unit.battleOrder, battle.reverted(unit));
+        ArrayParse arrays = ArrayParse.shared();
+        String name = arrays.battleName(unit.baseConfId);
+        return new NearbyEntity(name, (int) unit.level, battleBadges(unit), unit.heightMeters(), unit.weightKg(), unit.voice, arrays.battleHeightPercentile(unit.baseConfId, unit.height), arrays.battleWeightPercentile(unit.baseConfId, unit.weight), Double.NaN, Double.NaN, true, unit.gender, unit.battleState, unit.battleOrder, battle.reverted(unit));
     }
 
     private List<Badge> battleBadges(BattleUnit unit) {
@@ -133,7 +134,7 @@ final class NearbyTracker {
         if (unit.variant == VARIANT_CHROMATIC_PRISMATIC)
             addBadge(out, Badge.of(Badge.Kind.CHROMATIC_PRISMATIC));
         addBadge(out, Badge.bloodline(unit.bloodLine));
-        addSizeBadge(out, ArrayParse.baseConfIdToWeightPercentile(unit.baseConfId, unit.weight));
+        addSizeBadge(out, ArrayParse.shared().battleWeightPercentile(unit.baseConfId, unit.weight));
         addVoiceBadge(out, unit.voice);
         return out;
     }
@@ -163,8 +164,9 @@ final class NearbyTracker {
     }
 
     private NearbyEntity toEntity(EntityRecord record) {
-        String name = ArrayParse.cfgIdToName(record.cfgId);
-        return new NearbyEntity(name, (int) record.level, badges(record), record.heightMeters(), record.weightKg(), record.voice, ArrayParse.cfgIdToHeightPercentile(record.cfgId, record.height), ArrayParse.cfgIdToWeightPercentile(record.cfgId, record.weight), record.x, record.y, false, 0L, 0L, 0L, false);
+        ArrayParse arrays = ArrayParse.shared();
+        String name = arrays.worldName(record.cfgId);
+        return new NearbyEntity(name, (int) record.level, badges(record), record.heightMeters(), record.weightKg(), record.voice, arrays.worldHeightPercentile(record.cfgId, record.height), arrays.worldWeightPercentile(record.cfgId, record.weight), record.x, record.y, false, 0L, 0L, 0L, false);
     }
 
     static List<Badge> badges(EntityRecord record) {
@@ -177,7 +179,7 @@ final class NearbyTracker {
             addBadge(out, Badge.of(Badge.Kind.CORRUPTED));
         if (record.variant == VARIANT_CHROMATIC_PRISMATIC)
             addBadge(out, Badge.of(Badge.Kind.CHROMATIC_PRISMATIC));
-        addSizeBadge(out, ArrayParse.cfgIdToWeightPercentile(record.cfgId, record.weight));
+        addSizeBadge(out, ArrayParse.shared().worldWeightPercentile(record.cfgId, record.weight));
         addVoiceBadge(out, record.voice);
         return out;
     }

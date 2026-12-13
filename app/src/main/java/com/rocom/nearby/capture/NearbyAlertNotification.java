@@ -48,7 +48,7 @@ public final class NearbyAlertNotification {
         if (context == null || entity == null)
             return null;
         int label = alertLabel(badge);
-        if (label == 0 || entity.fighting || !Double.isFinite(entity.worldX) || !Double.isFinite(entity.worldY))
+        if (label == 0 || entity.fighting || entity.level == 1 || !Double.isFinite(entity.worldX) || !Double.isFinite(entity.worldY))
             return null;
         String key = alertKey(entity);
         synchronized (ACTIVE) {

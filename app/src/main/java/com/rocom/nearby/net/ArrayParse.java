@@ -6,139 +6,126 @@ import android.content.res.Resources;
 import com.rocom.nearby.R;
 import com.rocom.nearby.entity.NearbyEntity;
 
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 public final class ArrayParse {
 
     public static final double BIG_PERCENTILE = NearbyEntity.WEIGHT_PERCENTILE_BIG;
     public static final double SMALL_PERCENTILE = NearbyEntity.WEIGHT_PERCENTILE_SMALL;
-    private static final int WEIGHT_MIN = 0;
-    private static final int WEIGHT_MAX = 1;
-    private static final int HEIGHT_MIN = 2;
-    private static final int HEIGHT_MAX = 3;
-    private static final ArrayParse EMPTY = new ArrayParse();
     private static volatile ArrayParse loaded;
-    private final Map<Integer, String> namesByCfgId = new HashMap<>();
-    private final Map<Integer, String> namesByBaseConfId = new HashMap<>();
-    private final Map<Integer, double[]> rangesByCfgId = new HashMap<>();
-    private final Map<Integer, double[]> rangesByBaseConfId = new HashMap<>();
+    private final Map<Integer, Jini> cfgIdList;
+    private final Map<Integer, Jini> playerCfgIdList;
+    private final Map<Integer, Jini> baseConfIdList;
 
-    private ArrayParse() {
+    private ArrayParse(Map<Integer, Jini> cfgIdList, Map<Integer, Jini> playerCfgIdList, Map<Integer, Jini> baseConfIdList) {
+        this.cfgIdList = cfgIdList;
+        this.playerCfgIdList = playerCfgIdList;
+        this.baseConfIdList = baseConfIdList;
     }
 
     public static void load(Context context) {
-        if (loaded != null || context == null) return;
-        ArrayParse parsed = EMPTY;
-        try {
-            Resources res = context.getResources();
-            parsed = parseArrays(res.getIntArray(R.array.cfgId), res.getIntArray(R.array.baseConfId), res.getStringArray(R.array.name), res.getIntArray(R.array.weight_min), res.getIntArray(R.array.weight_max), res.getIntArray(R.array.height_min), res.getIntArray(R.array.height_max));
-        } catch (Throwable ignored) {}
-        loaded = parsed;
+        Resources res = context.getResources();
+        loaded = parseArrays(res.getIntArray(R.array.cfgId), res.getIntArray(R.array.playerCfgId), res.getIntArray(R.array.baseConfId), res.getStringArray(R.array.name), res.getIntArray(R.array.weight_min), res.getIntArray(R.array.weight_max), res.getIntArray(R.array.height_min), res.getIntArray(R.array.height_max));
     }
 
-    static ArrayParse parseArrays(int[] cfgIds, int[] baseConfIds, String[] names, int[] weightMin, int[] weightMax, int[] heightMin, int[] heightMax) {
-        ArrayParse arrays = new ArrayParse();
-        if (cfgIds == null || baseConfIds == null || names == null || weightMin == null || weightMax == null || heightMin == null || heightMax == null)
-            return arrays;
-        int rows = Math.min(cfgIds.length, baseConfIds.length);
-        rows = Math.min(rows, names.length);
-        rows = Math.min(rows, weightMin.length);
-        rows = Math.min(rows, weightMax.length);
-        rows = Math.min(rows, heightMin.length);
-        rows = Math.min(rows, heightMax.length);
-        Set<Integer> namedByBaseRow = new HashSet<>();
-        for (int row = 0; row < rows; row++) {
-            int cfgId = cfgIds[row];
-            int baseConfId = baseConfIds[row];
-            String name = names[row];
-            double[] range = buildRange(weightMin[row], weightMax[row], heightMin[row], heightMax[row]);
-            if (cfgId > 0) {
-                putIfAbsent(arrays.namesByCfgId, cfgId, name);
-                putIfAbsent(arrays.rangesByCfgId, cfgId, range);
-            }
-            if (baseConfId > 0) {
-                putIfAbsent(arrays.rangesByBaseConfId, baseConfId, range);
-                if (name != null) {
-                    if (cfgId > 0) {
-                        if (!namedByBaseRow.contains(baseConfId))
-                            putIfAbsent(arrays.namesByBaseConfId, baseConfId, name);
-                    } else if (namedByBaseRow.add(baseConfId))
-                        arrays.namesByBaseConfId.put(baseConfId, name);
-                }
-            }
+    public static ArrayParse shared() {
+        return loaded;
+    }
+
+    static ArrayParse parseArrays(int[] cfgIds, int[] playerCfgIds, int[] baseConfIds, String[] names, int[] weightMin, int[] weightMax, int[] heightMin, int[] heightMax) {
+        Map<Integer, Jini> wild = new HashMap<>(cfgIds.length);
+        Map<Integer, Jini> player = new HashMap<>(playerCfgIds.length);
+        Map<Integer, Jini> battle = new HashMap<>(baseConfIds.length);
+        for (int row = 0; row < cfgIds.length; row++) {
+            Jini jini = new Jini(names[row], new Size(weightMin[row], weightMax[row], heightMin[row], heightMax[row]));
+            put(wild, cfgIds[row], jini);
+            put(player, playerCfgIds[row], jini);
+            put(battle, baseConfIds[row], jini);
         }
-        return arrays;
+        return new ArrayParse(Collections.unmodifiableMap(wild), Collections.unmodifiableMap(player), Collections.unmodifiableMap(battle));
     }
 
-    public static String cfgIdToName(long cfgId) {
-        String name = arrays().namesByCfgId.get((int) cfgId);
-        return name == null ? Long.toString(cfgId) : name;
+    public String worldName(long cfgId) {
+        Jini jini = getJini(cfgId);
+        return jini == null ? Long.toString(cfgId) : jini.name;
     }
 
-    public static String baseConfIdToName(long baseConfId) {
-        String name = arrays().namesByBaseConfId.get((int) baseConfId);
-        return name == null ? Long.toString(baseConfId) : name;
+    public String battleName(long baseConfId) {
+        Jini jini = baseConfIdList.get((int) baseConfId);
+        return jini == null ? Long.toString(baseConfId) : jini.name;
     }
 
-    public static double cfgIdToWeightPercentile(long cfgId, double weightGrams) {
-        return weightPercentile(weightGrams, arrays().rangesByCfgId.get((int) cfgId));
+    public double worldWeightPercentile(long cfgId, double weightGrams) {
+        Jini jini = getJini(cfgId);
+        return jini == null ? Double.NaN : jini.size.weightPercentile(weightGrams);
     }
 
-    public static double cfgIdToHeightPercentile(long cfgId, double heightCm) {
-        return heightPercentile(heightCm, arrays().rangesByCfgId.get((int) cfgId));
+    public double worldHeightPercentile(long cfgId, double heightCm) {
+        Jini jini = getJini(cfgId);
+        return jini == null ? Double.NaN : jini.size.heightPercentile(heightCm);
     }
 
-    public static double baseConfIdToWeightPercentile(long baseConfId, double weightGrams) {
-        return weightPercentile(weightGrams, arrays().rangesByBaseConfId.get((int) baseConfId));
+    public double battleWeightPercentile(long baseConfId, double weightGrams) {
+        Jini jini = baseConfIdList.get((int) baseConfId);
+        return jini == null ? Double.NaN : jini.size.weightPercentile(weightGrams);
     }
 
-    public static double baseConfIdToHeightPercentile(long baseConfId, double heightCm) {
-        return heightPercentile(heightCm, arrays().rangesByBaseConfId.get((int) baseConfId));
+    public double battleHeightPercentile(long baseConfId, double heightCm) {
+        Jini jini = baseConfIdList.get((int) baseConfId);
+        return jini == null ? Double.NaN : jini.size.heightPercentile(heightCm);
     }
 
-    private static ArrayParse arrays() {
-        ArrayParse current = loaded;
-        return current == null ? EMPTY : current;
+    private Jini getJini(long worldCfgId) {
+        int key = (int) worldCfgId;
+        Jini jini = cfgIdList.get(key);
+        return jini == null ? playerCfgIdList.get(key) : jini;
     }
 
-    private static double weightPercentile(double weightGrams, double[] range) {
-        return percentile(weightGrams, range, WEIGHT_MIN);
+    private static void put(Map<Integer, Jini> into, int id, Jini jini) {
+        if (id > 0)
+            into.put(id, jini);
     }
 
-    private static double heightPercentile(double heightCm, double[] range) {
-        return percentile(heightCm, range, HEIGHT_MIN);
-    }
+    private static final class Jini {
 
-    private static double percentile(double value, double[] range, int minIndex) {
-        if (range == null)
-            return Double.NaN;
-        double min = range[minIndex];
-        double max = range[minIndex + 1];
-        if (!(value > 0) || !Double.isFinite(min) || !Double.isFinite(max) || max <= min)
-            return Double.NaN;
-        double percent = (value - min) / (max - min) * 100.0;
-        return Math.min(Math.max(percent, 0.0), 100.0);
-    }
+        private final String name;
+        private final Size size;
 
-    private static double[] buildRange(int weightMin, int weightMax, int heightMin, int heightMax) {
-        double[] range = {weightMin, weightMax, heightMin, heightMax};
-        if (weightMax <= weightMin) {
-            range[WEIGHT_MIN] = Double.NaN;
-            range[WEIGHT_MAX] = Double.NaN;
+        Jini(String name, Size size) {
+            this.name = name;
+            this.size = size;
         }
-        if (heightMax <= heightMin) {
-            range[HEIGHT_MIN] = Double.NaN;
-            range[HEIGHT_MAX] = Double.NaN;
-        }
-        return Double.isNaN(range[WEIGHT_MIN]) && Double.isNaN(range[HEIGHT_MIN]) ? null : range;
     }
 
-    private static <K, V> void putIfAbsent(Map<K, V> into, K key, V value) {
-        if (value == null || into.containsKey(key))
-            return;
-        into.put(key, value);
+    private static final class Size {
+
+        private final int weightMin;
+        private final int weightMax;
+        private final int heightMin;
+        private final int heightMax;
+
+        Size(int weightMin, int weightMax, int heightMin, int heightMax) {
+            this.weightMin = weightMin;
+            this.weightMax = weightMax;
+            this.heightMin = heightMin;
+            this.heightMax = heightMax;
+        }
+
+        double weightPercentile(double weightGrams) {
+            return percentile(weightGrams, weightMin, weightMax);
+        }
+
+        double heightPercentile(double heightCm) {
+            return percentile(heightCm, heightMin, heightMax);
+        }
+
+        private static double percentile(double value, double min, double max) {
+            if (value == 0 || value > max || value < min)
+                return Double.NaN;
+            double percent = (value - min) / (max - min) * 100.0;
+            return Math.max(Math.min(percent, 100.0), 0.0);
+        }
     }
 }

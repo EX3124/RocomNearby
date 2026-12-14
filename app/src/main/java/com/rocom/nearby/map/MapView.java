@@ -41,7 +41,7 @@ public class MapView extends View {
         void onFollowChanged(boolean following);
     }
 
-    private static final double[] ZOOM_SPANS = {100, 200, 400, 800, 1500, 3000};
+    private static final double[] ZOOM_SPANS = {100, 200, 400, 650, 800, 1500, 3000};
     private static final double MIN_SPAN_M = ZOOM_SPANS[0];
     private static final double MAX_SPAN_M = ZOOM_SPANS[ZOOM_SPANS.length - 1];
     private static final double DEFAULT_SPAN_M = 200;
@@ -50,7 +50,6 @@ public class MapView extends View {
     private static final long MAX_REGION_PIXELS = 4_000_000L;
     private static final int PAINT_FILL = Color.argb(82, 168, 85, 247);
     private static final int PAINT_EDGE = Color.argb(235, 233, 213, 255);
-    private static final int TOO_MANY_CELLS = 6000;
     private static final float ENTITY_DOT_RADIUS_DP = 4f;
     private static final float PLAYER_DOT_RADIUS_DP = 5f;
     private static final float ENTITY_GLOW_PAD_DP = 1.5f;
@@ -91,14 +90,13 @@ public class MapView extends View {
     private List<NearbyEntity> entities = Collections.emptyList();
     private List<NearbyPlayer> players = Collections.emptyList();
     private String trackedPlayerKey;
-    private int entityNormalColor;
-    private int entitySpecialColor;
-    private int entityCorruptedColor;
+    private final int entityNormalColor;
+    private final int entitySpecialColor;
+    private final int entityCorruptedColor;
     private boolean paintVisible;
     private boolean following = true;
     @Nullable
     private String trackedKey;
-    private int paintOverlayVersion = -1;
     private boolean initialized;
     private boolean regionRequestPending;
     private boolean fullBitmapRequested;
@@ -207,7 +205,6 @@ public class MapView extends View {
         initialized = false;
         regionRequestPending = false;
         fullBitmapRequested = false;
-        paintOverlayVersion = -1;
         entities = Collections.emptyList();
         trackedKey = null;
         if (newScene == null) {
@@ -232,7 +229,6 @@ public class MapView extends View {
         }
         paint = mapPaint;
         paintOverlay = null;
-        paintOverlayVersion = -1;
         invalidate();
     }
 
@@ -666,9 +662,7 @@ public class MapView extends View {
             }
         }
         if (paintedCells == 0) return;
-        if (paintedCells <= TOO_MANY_CELLS)
-            drawPaintCells(canvas, mapScene, grid, fromX, toX, fromY, toY);
-        else drawPaintOverlay(canvas, mapScene, grid);
+        drawPaintCells(canvas, mapScene, grid, fromX, toX, fromY, toY);
     }
 
     private void drawPaintCells(Canvas canvas, MapCatalog.Scene mapScene, int grid, int fromX, int toX, int fromY, int toY) {
@@ -697,34 +691,6 @@ public class MapView extends View {
                     canvas.drawLine(left + cellW, top, left + cellW, top + cellH, edgePaint);
             }
         }
-    }
-
-    private void drawPaintOverlay(Canvas canvas, MapCatalog.Scene mapScene, int grid) {
-        if (paintOverlay == null || paintOverlayVersion != paint.getVersion())
-            rebuildPaintOverlay(grid);
-        if (paintOverlay == null) return;
-        scratchRect.set(offsetX, offsetY, offsetX + mapScene.imageWidth * scale, offsetY + mapScene.imageHeight * scale);
-        canvas.drawBitmap(paintOverlay, null, scratchRect, bitmapPaint);
-    }
-
-    private void rebuildPaintOverlay(int grid) {
-        if (paintOverlay != null)
-            paintOverlay.recycle();
-        try {
-            paintOverlay = Bitmap.createBitmap(grid, grid, Bitmap.Config.ARGB_8888);
-        } catch (Throwable ignored) {
-            paintOverlay = null;
-            return;
-        }
-        Canvas overlayCanvas = new Canvas(paintOverlay);
-        for (int cy = 0; cy < grid; cy++) {
-            for (int cx = 0; cx < grid; cx++) {
-                if (!paint.isPainted(cx, cy))
-                    continue;
-                overlayCanvas.drawRect(cx, cy, cx + 1, cy + 1, fillPaint);
-            }
-        }
-        paintOverlayVersion = paint.getVersion();
     }
 
     private void drawEntityMarkers(Canvas canvas, MapCatalog.Scene mapScene) {

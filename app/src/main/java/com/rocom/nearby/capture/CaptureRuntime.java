@@ -37,7 +37,6 @@ public final class CaptureRuntime {
 
     public interface Listener {
         void onCaptureSnapshot(Snapshot snapshot);
-        void onServerReady(int port);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -70,13 +69,5 @@ public final class CaptureRuntime {
 
     public static void publish(State state, long bytes, int packets, @Nullable String filePath, String message, int port, boolean connected) {
         publish(new Snapshot(state, bytes, packets, filePath, message, port, connected));
-    }
-
-    public static void notifyServerReady(int port) {
-        MAIN.post(() -> {
-            Listener target = listener;
-            if (target != null)
-                target.onServerReady(port);
-        });
     }
 }

@@ -162,7 +162,7 @@ public final class NearbyOverlay {
         if (seek == null) return;
         seek.setVisibility(View.GONE);
         final SharedPreferences prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (Build.VERSION.SDK_INT > 26)
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O)
             seek.setMin(5);
         seek.setProgress(prefs.getInt(KEY_OPACITY, 100));
         view.setAlpha((float) seek.getProgress() / 100);

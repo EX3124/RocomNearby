@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -27,15 +26,7 @@
             android:name=".capture.PcapCaptureService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
+            android:permission="android.permission.BIND_VPN_SERVICE"
             android:stopWithTask="false" />
-
-        <receiver
-            android:name=".capture.PcapStatusReceiver"
-            android:exported="true"
-            tools:ignore="ExportedReceiver">
-            <intent-filter>
-                <action android:name="com.emanuelef.remote_capture.CaptureStatus" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

@@ -6,7 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.net.Uri;
+import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -41,7 +41,6 @@ import com.rocom.nearby.capture.NearbyAlertNotification;
 import com.rocom.nearby.capture.CaptureRuntime;
 import com.rocom.nearby.capture.CaptureTarget;
 import com.rocom.nearby.capture.PcapCaptureService;
-import com.rocom.nearby.capture.PcapControl;
 import com.rocom.nearby.entity.NearbyEntity;
 import com.rocom.nearby.entity.NearbyPlayer;
 import com.rocom.nearby.entity.NearbyListView;
@@ -93,11 +92,7 @@ public class MainActivity extends AppCompatActivity {
     private String lastValidTarget;
     private CaptureTarget captureTarget;
     private Phase phase = Phase.IDLE;
-    private CaptureRuntime.Snapshot snapshot = CaptureRuntime.current();
     private NearbyRuntime.Snapshot nearby = NearbyRuntime.current();
-    private boolean authorized;
-    private boolean controlRequested;
-    private int localPort;
     private int sceneId;
     private boolean mapVisible;
     private boolean mapFollowing = true;
@@ -107,27 +102,10 @@ public class MainActivity extends AppCompatActivity {
     private boolean mapViewportRestored;
     private boolean pendingMapExpand;
     private String pendingTrackEntityKey;
-    private ActivityResultLauncher<Intent> captureStartLauncher;
-    private ActivityResultLauncher<Intent> captureStopLauncher;
+    private ActivityResultLauncher<Intent> vpnPermissionLauncher;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final NearbyRuntime.Listener nearbyListener = this::applyNearbySnapshot;
-
-    private final CaptureRuntime.Listener captureListener = new CaptureRuntime.Listener() {
-        @Override
-        public void onCaptureSnapshot(CaptureRuntime.Snapshot newSnapshot) {
-            applySnapshot(newSnapshot);
-        }
-
-        @Override
-        public void onServerReady(int port) {
-            if (phase != Phase.PREPARING) return;
-            mainHandler.removeCallbacks(serviceStartTimeout);
-            localPort = port;
-            phase = Phase.REQUESTING;
-            render();
-            launchPcapdroidControlRequest();
-        }
-    };
+    private final CaptureRuntime.Listener captureListener = this::applySnapshot;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -165,7 +143,6 @@ public class MainActivity extends AppCompatActivity {
         targetInput.clearFocus();
         resetTargetInputPadding();
         readTrackRequest(getIntent());
-        snapshot = CaptureRuntime.current();
         render();
     }
 
@@ -176,7 +153,6 @@ public class MainActivity extends AppCompatActivity {
         NearbyRuntime.setListener(nearbyListener);
         applySnapshot(CaptureRuntime.current());
         applyNearbySnapshot(NearbyRuntime.current());
-        requestControlIfServerAlreadyWaiting();
     }
 
     @Override
@@ -253,30 +229,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupActivityResults() {
-        captureStartLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (result.getResultCode() == RESULT_OK) {
-                        authorized = true;
-                        if (phase == Phase.REQUESTING || phase == Phase.PREPARING)
-                            phase = Phase.REQUESTING;
-                        render();
-                    } else {
-                        authorized = false;
-                        phase = Phase.ERROR;
-                        render();
-                        stopLocalReceiver();
-                    }
-                });
-        captureStopLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    authorized = false;
-                    if (phase == Phase.STOPPING) {
-                        phase = Phase.IDLE;
-                        render();
-                    }
-                });
+        vpnPermissionLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), o -> {
+            if (phase != Phase.REQUESTING) return;
+            if (o.getResultCode() == RESULT_OK) {
+                phase = Phase.IDLE;
+                startCaptureFlowInternal();
+            } else {
+                phase = Phase.ERROR;
+                render();
+            }
+        });
     }
 
     private void setupTargetEditor() {
@@ -301,7 +263,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupActions() {
         actionButton.setOnClickListener(view -> {
-            if (phase == Phase.PREPARING || phase == Phase.CAPTURING || phase == Phase.REQUESTING || phase == Phase.STOPPING)
+            if (isCaptureActive())
                 stopCaptureFlow();
             else if (phase == Phase.IDLE || phase == Phase.ERROR)
                 startCaptureFlow();
@@ -400,33 +362,39 @@ public class MainActivity extends AppCompatActivity {
 
     private void showOverlayPermissionDialog() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.dialog_permission_title)
-                .setMessage(R.string.dialog_permission_message)
+                .setTitle(R.string.dialog_overlay_permission_title)
+                .setMessage(R.string.dialog_overlay_permission_message)
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .setPositiveButton(R.string.dialog_permission, (dialog, which) -> PermissionUtils.requestPermission(this, b -> {}))
                 .show();
     }
 
     private void startCaptureFlow() {
-        if (phase == Phase.PREPARING || phase == Phase.REQUESTING || phase == Phase.CAPTURING || phase == Phase.STOPPING) return;
+        if (isCaptureActive()) return;
         if (!commitTarget(true)) return;
         hideKeyboard();
+        if (!isRemoteTarget() && VpnService.prepare(this) != null) {
+            phase = Phase.REQUESTING;
+            render();
+            vpnPermissionLauncher.launch(VpnService.prepare(this));
+            return;
+        }
+        startCaptureFlowInternal();
+    }
+
+    private void startCaptureFlowInternal() {
         mapVisible = false;
         NearbyRuntime.clear();
         pendingMapExpand = false;
         pendingTrackEntityKey = null;
-        boolean remote = isRemoteTarget();
-        authorized = false;
-        controlRequested = remote;
-        localPort = 0;
         phase = Phase.PREPARING;
         render();
         try {
             Intent serviceIntent = new Intent(this, PcapCaptureService.class).setAction(PcapCaptureService.ACTION_START);
             ContextCompat.startForegroundService(this, serviceIntent);
             mainHandler.removeCallbacks(serviceStartTimeout);
-            if (!remote)
-                mainHandler.postDelayed(serviceStartTimeout, 4000);
+            if (!isRemoteTarget())
+                mainHandler.postDelayed(serviceStartTimeout, 8000);
         } catch (Throwable ignored) {
             phase = Phase.ERROR;
             render();
@@ -434,30 +402,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private final Runnable serviceStartTimeout = () -> {
-        if (phase == Phase.PREPARING && !controlRequested) {
+        if (phase == Phase.PREPARING) {
             phase = Phase.ERROR;
             render();
             stopLocalReceiver();
         }
     };
-
-    private void launchPcapdroidControlRequest() {
-        if (controlRequested) return;
-        if (isRemoteTarget()) {
-            controlRequested = true;
-            return;
-        }
-        controlRequested = true;
-        try {
-            captureStartLauncher.launch(PcapControl.buildStartIntent(lastValidTarget, localPort));
-        } catch (Throwable ignored) {
-            controlRequested = false;
-            phase = Phase.ERROR;
-            render();
-            stopLocalReceiver();
-            showMissingPcapdroidDialog();
-        }
-    }
 
     private void stopCaptureFlow() {
         if (phase == Phase.STOPPING) return;
@@ -467,18 +417,7 @@ public class MainActivity extends AppCompatActivity {
         pendingTrackEntityKey = null;
         phase = Phase.STOPPING;
         render();
-        if (isRemoteTarget()) {
-            authorized = false;
-            stopLocalReceiver();
-        } else {
-            if (authorized) {
-                try {
-                    captureStopLauncher.launch(PcapControl.buildStopIntent());
-                } catch (Throwable ignored) {}
-                authorized = false;
-            }
-            mainHandler.postDelayed(this::stopLocalReceiver, 700);
-        }
+        stopLocalReceiver();
         mainHandler.removeCallbacks(stopFallback);
         mainHandler.postDelayed(stopFallback, 1600);
     }
@@ -497,40 +436,25 @@ public class MainActivity extends AppCompatActivity {
         } catch (Throwable ignored) {}
     }
 
-    private void requestControlIfServerAlreadyWaiting() {
-        if (phase == Phase.PREPARING && !controlRequested && snapshot.state == CaptureRuntime.State.LISTENING && snapshot.port > 0) {
-            localPort = snapshot.port;
-            phase = Phase.REQUESTING;
-            render();
-            launchPcapdroidControlRequest();
-        }
-    }
-
     private void applySnapshot(CaptureRuntime.Snapshot newSnapshot) {
         if (newSnapshot == null) return;
-        snapshot = newSnapshot;
         switch (newSnapshot.state) {
             case CAPTURING:
                 phase = Phase.CAPTURING;
-                authorized = true;
                 break;
             case LISTENING:
                 if (newSnapshot.bytes > 0) {
                     phase = Phase.CAPTURING;
-                    authorized = true;
                 } else if (phase == Phase.IDLE) {
                     phase = Phase.PREPARING;
-                    localPort = newSnapshot.port;
                 }
                 break;
             case ERROR:
                 phase = Phase.ERROR;
-                authorized = false;
                 break;
             case IDLE:
                 if (phase != Phase.ERROR)
                     phase = Phase.IDLE;
-                authorized = false;
                 break;
             case STARTING:
                 if (phase == Phase.IDLE)
@@ -554,11 +478,11 @@ public class MainActivity extends AppCompatActivity {
         boolean buttonEnabled = true;
         switch (phase) {
             case PREPARING:
-                title = getString(isRemoteTarget() ? R.string.title_connecting : R.string.title_requesting);
+                title = getString(isRemoteTarget() ? R.string.title_connecting : R.string.title_capturing);
                 button = getString(R.string.action_stop);
                 break;
             case REQUESTING:
-                title = getString(authorized ? R.string.title_capturing : R.string.title_requesting);
+                title = getString(R.string.title_requesting);
                 button = getString(R.string.action_stop);
                 break;
             case CAPTURING:
@@ -785,24 +709,6 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isRemoteTarget() {
         return captureTarget != null && captureTarget.isServer();
-    }
-
-    private void showMissingPcapdroidDialog() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.dialog_missing_title)
-                .setMessage(getString(R.string.dialog_missing_message,
-                        getString(R.string.app_name)))
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .setPositiveButton(R.string.dialog_install, (dialog, which) -> openPcapdroidStore())
-                .show();
-    }
-
-    private void openPcapdroidStore() {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.emanuelef.remote_capture")).setPackage("com.android.vending"));
-        } catch (Throwable ignored) {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/emanuele-f/PCAPdroid/releases")));
-        }
     }
 
     private void hideKeyboard() {

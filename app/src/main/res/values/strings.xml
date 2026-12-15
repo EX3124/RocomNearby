@@ -6,7 +6,7 @@
     <string name="target_default" translatable="false">com.tencent.nrc</string>
 
     <string name="title_default">No Data</string>
-    <string name="title_requesting">Grant Permission in PCAPdroid</string>
+    <string name="title_requesting">Getting VPN Connection</string>
     <string name="title_connecting">Connecting to Remote Server</string>
     <string name="title_capturing">Capturing Data</string>
     <string name="title_stopping">Stopping</string>
@@ -46,13 +46,10 @@
     <string name="overlay_button">Float window</string>
     <string name="overlay_empty">Display during battle</string>
 
-    <string name="dialog_permission_title">Enable floating window</string>
-    <string name="dialog_permission_message">Need [Pop-up window](Display over other apps) permission to create floating window</string>
-    <string name="dialog_missing_title">PCAPdroid not installed</string>
-    <string name="dialog_missing_message">%1$s Need PCAPdroid\'s permission to get internet information. Install PCAPdroid first, Then goback and press Start</string>
+    <string name="dialog_overlay_permission_title">Enable floating window</string>
+    <string name="dialog_overlay_permission_message">Need [Pop-up window](Display over other apps) permission to create floating window</string>
 
     <string name="dialog_permission">Settings</string>
-    <string name="dialog_install">Install</string>
     <string name="dialog_cancel">Cancel</string>
 
     <string name="badge_nature_format" translatable="false">%1$s (%2$s)</string>

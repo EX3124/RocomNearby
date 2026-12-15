@@ -12,8 +12,8 @@ android {
         applicationId = "com.rocom.nearby"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildTypes {

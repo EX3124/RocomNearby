@@ -132,6 +132,8 @@ public class PcapCaptureService extends VpnService {
     @Nullable
     @Override
     public IBinder onBind(Intent intent) {
+        if (intent != null && intent.getAction().equals(VpnService.SERVICE_INTERFACE))
+            return super.onBind(intent);
         return null;
     }
 
@@ -139,7 +141,7 @@ public class PcapCaptureService extends VpnService {
     public void onRevoke() {
         super.onRevoke();
         running = false;
-        finishWithError();
+        stopCapture();
     }
 
     @Override
